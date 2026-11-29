@@ -46,7 +46,22 @@ import { StatsTab } from "@/components/stats-tab"
 import { shouldShowSurvey, isSurveyEligibleUser, latestAnswers, provenanceLine, buildSurveySpecs, type SurveyEvent, type SurveyAnswers } from "@/lib/survey"
 import { track, trackDailyOpen } from "@/lib/usage"
 import { recordSignupSource } from "@/lib/signup-source"
+import { useDemoAccount } from "@/hooks/use-demo-account"
+import { DemoBanner } from "@/components/demo-banner"
+import { AI_MAX_QUERY_CHARS } from "@/lib/ai-bounds"
 
+const DEMO_LIMIT_MSG = "This demo has used its 15 AI requests for today. They reset daily. Create your own free BookLog account to keep exploring."
+// Production builds hide server error text from the browser, so after a failed Ask AI request a demo account asks
+// the database whether today's cap is used up. Any problem with that check keeps the normal error text.
+async function demoFailureMessage(isDemo: boolean | null, normal: string): Promise<string> {
+  if (isDemo !== true) return normal
+  try {
+    const { data, error } = await createClientSupabaseClient().rpc("demo_ai_left")
+    return !error && data === 0 ? DEMO_LIMIT_MSG : normal
+  } catch {
+    return normal
+  }
+}
 const serif = { fontFamily: "Georgia, 'Times New Roman', serif" }
 const sans  = { fontFamily: "'DM Sans', sans-serif" }
 
@@ -194,6 +209,16 @@ function generateBookColor(title: string): string {
   return `hsl(${Math.abs(hash) % 360}, 70%, 80%)`
 }
 
+// Ask AI needs the reader's current sign-in, read at click time (refreshed by the client when needed).
+async function aiToken(): Promise<string> {
+  try {
+    const { data } = await createClientSupabaseClient().auth.getSession()
+    return data.session?.access_token || ""
+  } catch {
+    return ""
+  }
+}
+
 function DiscoverTab() {
   const [prompt, setPrompt] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(false)
@@ -204,6 +229,7 @@ function DiscoverTab() {
   const [error, setError] = React.useState<string | null>(null)
   const [isLoadingMore, setIsLoadingMore] = React.useState(false)
   const { user: discoverUser } = useAuth()
+  const isDemo = useDemoAccount(discoverUser?.id)
   const discoverKey = discoverUser?.id ? `booklog.discover:${discoverUser.id}` : ""
   const restoredRef = React.useRef("")
 
@@ -382,11 +408,11 @@ function DiscoverTab() {
     setError(null)
     track("discover.ask_ai")
     try {
-      const results = await getAIBookRecommendations(prompt, [], 8)
+      const results = await getAIBookRecommendations(await aiToken(), prompt, [], 8)
       setRecommendations(results)
       saveDiscover(prompt, results)
     } catch (err) {
-      setError("Sorry, we couldn't generate recommendations. Please try again.")
+      setError(await demoFailureMessage(isDemo, "Sorry, we couldn't generate recommendations. Please try again."))
     } finally {
       setIsLoading(false)
     }
@@ -399,14 +425,14 @@ function DiscoverTab() {
     try {
       const seen = recommendations.map(r => `${r.title} by ${r.author}`)
       track("discover.ask_ai_more")
-      const more = await getAIBookRecommendations(prompt, [...seen, ...dismissed.slice(-40).map(d => d.key.split("|")[0])], 8)
+      const more = await getAIBookRecommendations(await aiToken(), prompt, [...seen, ...dismissed.slice(-40).map(d => d.key.split("|")[0])], 8)
       const have = new Set(recommendations.map(r => `${r.title}|${r.author}`.toLowerCase()))
       const fresh = more.filter((r: BookSearchResult) => !have.has(`${r.title}|${r.author}`.toLowerCase()))
       const merged = [...recommendations, ...fresh]
       setRecommendations(merged)
       saveDiscover(prompt, merged)
     } catch (err) {
-      setError("Sorry, we couldn't load more recommendations. Please try again.")
+      setError(await demoFailureMessage(isDemo, "Sorry, we couldn't load more recommendations. Please try again."))
     } finally {
       setIsLoadingMore(false)
     }
@@ -438,6 +464,7 @@ function DiscoverTab() {
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="I enjoy literary fiction with strong character development..."
+              maxLength={AI_MAX_QUERY_CHARS}
               style={{ width: "100%", minHeight: "70px", maxHeight: "70px", fontSize: "13px", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: "7px", background: "var(--bl-faf7f2)", color: "var(--bl-1a1208)", resize: "none", marginBottom: "0.625rem" }}
             />
             <div style={{ display: "flex", justifyContent: "flex-end" }}>{submitBtn("Get Recommendations")}</div>
@@ -449,6 +476,10 @@ function DiscoverTab() {
           <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Ask for something specific..." style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 13, color: "var(--bl-1a1208)", fontFamily: "'DM Sans', sans-serif" }} />
           {submitBtn("Ask AI")}
         </form>
+      )}
+
+      {isDemo === true && (
+        <p style={{ fontSize: 11, color: "var(--bl-8a7560)", fontFamily: "'DM Sans', sans-serif", margin: "0.25rem 0 0" }}>15 AI requests a day, shared across this demo.</p>
       )}
 
       {isLoading && (
@@ -682,8 +713,11 @@ function BooksLibraryContent() {
   const router = useRouter()
   const { user } = useAuth()
   const nextRead = useNextRead(user?.id)
+  // Demo libraries (booklogapp.com/demo/<slug>): banner on My Books; no welcome survey, email prompt or signup-source
+  // record. The signup-source record would also clear the visitor's stored demo source before they sign up.
+  const isDemo = useDemoAccount(user?.id)
   // New accounts only: record once which link or site brought them (lib/signup-source.ts).
-  useEffect(() => { if (user) recordSignupSource(user) }, [user?.id])
+  useEffect(() => { if (user && isDemo === false) recordSignupSource(user) }, [user?.id, isDemo])
   const [choosingNext, setChoosingNext] = useState(false)
   const [pendingNext, setPendingNext] = useState<string | null>(null)
   const [nextBusy, setNextBusy] = useState(false)
@@ -773,9 +807,9 @@ function BooksLibraryContent() {
       .then(({ data, error: surveyReadError }) => { if (!surveyReadError) setSurveyEvents((data || []) as SurveyEvent[]); setSurveyChecked(true) }, () => setSurveyChecked(true))
   }, [user])
   useEffect(() => {
-    if (surveyAskedRef.current || surveyEvents === null) return
+    if (surveyAskedRef.current || surveyEvents === null || isDemo !== false) return
     if (sidebarTab === "my-books" && isSurveyEligibleUser(user?.created_at) && shouldShowSurvey(surveyEvents)) { surveyAskedRef.current = true; setSurveyOpen(true) }
-  }, [surveyEvents, sidebarTab])
+  }, [surveyEvents, sidebarTab, isDemo])
 
   // One-time email preference card (lib/marketing-consent.ts). Over My Books only, once per page load,
   // and never in the same visit as the welcome survey or a shared-book dialog: it waits for a later visit.
@@ -794,11 +828,11 @@ function BooksLibraryContent() {
     const surveyWillShow = surveyEvents !== null && isSurveyEligibleUser(user?.created_at) && shouldShowSurvey(surveyEvents)
     const variant = promptToShow({
       pref: marketingPref, user, onMyBooks: sidebarTab === "my-books",
-      otherPopupPending: !surveyChecked || surveyOpen || surveyWillShow || surveyAskedRef.current || !!linkedBook,
+      otherPopupPending: !surveyChecked || surveyOpen || surveyWillShow || surveyAskedRef.current || !!linkedBook || isDemo !== false,
     })
     // Counted here, where it can only run once per page load, so yes / no / closed rates read true.
     if (variant) { emailPromptAskedRef.current = true; setEmailPrompt(variant); track("email.prompt_shown", { source: variant }) }
-  }, [marketingPref, surveyChecked, surveyEvents, surveyOpen, sidebarTab, user, linkedBook])
+  }, [marketingPref, surveyChecked, surveyEvents, surveyOpen, sidebarTab, user, linkedBook, isDemo])
 
   useEffect(() => {
     async function fetchShareProfile() {
@@ -1081,6 +1115,7 @@ function BooksLibraryContent() {
           {/* MY BOOKS */}
           {sidebarTab === "my-books" && (
             <>
+              {isDemo === true && <DemoBanner />}
               <div className="mb-5">
                 <BookSearch />
               </div>
@@ -1212,4 +1247,4 @@ export default function BooksPage() {
     </main>
   )
   return <BooksLibrary />
-                                                                     }
+                     }

@@ -238,3 +238,24 @@ export function recordSignupSource(user: UserLike): void {
     // Recording must never get in the reader's way.
   }
 }
+
+// ---- Demo links (booklogapp.com/demo/<slug>) ----
+
+// The demo link carries no UTM tags, so its source is written here: bookclub / demo / <slug>.
+// An explicit demo link always takes the credit, even over an older stored visit: the organiser
+// shared that link, and the signup it produces belongs to the demo.
+export function nextDemoStored(existing: StoredSource | null, demo: StoredSource | null, now: number): StoredSource | null {
+  if (!demo) return null
+  return demo
+}
+
+export function captureDemoSource(demo: StoredSource | null): void {
+  try {
+    if (typeof window === "undefined") return
+    const now = Date.now()
+    const next = nextDemoStored(parseStored(window.localStorage.getItem(SOURCE_KEY), now), demo, now)
+    if (next) window.localStorage.setItem(SOURCE_KEY, JSON.stringify(next))
+  } catch {
+    // Storage can be blocked; skip quietly.
+  }
+}
