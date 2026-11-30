@@ -2,7 +2,7 @@
 
 Synced from the canonical [BookLog roadmap](https://docs.google.com/document/d/1zfv9pcx0q24nD5AR_fSGH3q-RNXN3l3sNcoXgZyyPfo/edit).
 
-Last synced: 30 November 2026 (installable app basics on preview). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
+Last synced: 30 November 2026 (installable app live, #110). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
 
 BookLog
 
@@ -177,7 +177,7 @@ booklogapp.com  ·  Last updated: 30 November 2026
 
 | Feature | Description | Status | Notes |
 | --- | --- | --- | --- |
-| PWA (Progressive Web App) | Installable web app as interim step before native app | 🔜  PLANNED | Optional mobile-web path; not a prerequisite delaying native feasibility. 30 Nov 2026: installable-app basics (manifest, icons, theme colour; opens on the library; no service worker or offline) built on preview only, awaiting OK for prod. |
+| PWA (Progressive Web App) | Installable web app as interim step before native app | ✅ DONE | Optional mobile-web path; not a prerequisite delaying native feasibility. 30 Nov 2026: installable on Chrome/Android (manifest, icons, theme colour; opens on the library; no service worker or offline), #110. |
 | Native iOS & Android app | Locally bundled Capacitor client reusing existing screens/backend | PLAN PREPARED | Build not approved. Prove sign-in/search/add/status/note/relaunch on both devices; RN/Expo fallback only if needed. |
 | Offline access | View library without an internet connection | 🔲  NOT STARTED | Viewing first; no offline writes or conflict handling approved. |
 | Home screen widget | Widget showing currently reading book | 🔲  NOT STARTED |  |
