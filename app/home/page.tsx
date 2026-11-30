@@ -72,6 +72,7 @@ export default function HomePage() {
           <div>
             <p className={styles.support}>A place for your reading list, your thoughts on every book, and ideas for what to read next.</p>
             <Link href="/signup" className={styles.cta}>Start your reading log for free</Link>
+            <p className={styles.switch}><Link href="/goodreads-alternative">Moving from Goodreads? Bring your books with you</Link></p>
             <p className={styles.descriptor}>Book tracker · Reading log · Recommendations</p>
           </div>
         </section>
@@ -81,24 +82,24 @@ export default function HomePage() {
             <p className={styles.tag}>01 / YOUR LIBRARY</p>
             <h2 className={styles.panelTitle}>Remember more of what you read.</h2>
             <p className={styles.description}>Keep track of books you are reading, have finished or want to start. Save your ratings and notes alongside them.</p>
-            <img className={`${styles.cover} ${styles.coverFirst}`} src="/home-covers/starlight.svg" width="100" height="145" alt="" />
-            <img className={`${styles.cover} ${styles.coverSecond}`} src="/home-covers/wildwood.svg" width="100" height="145" alt="" />
+            <img className={`${styles.cover} ${styles.coverFirst}`} src="/home-covers/jane-eyre.svg" width="100" height="145" alt="" />
+            <img className={`${styles.cover} ${styles.coverSecond}`} src="/home-covers/moby-dick.svg" width="100" height="145" alt="" />
           </article>
           <article className={`${styles.panel} ${styles.sharing}`}>
             <div className={styles.rule} aria-hidden="true" />
             <p className={styles.tag}>02 / MY RECOMMENDATIONS</p>
             <h2 className={styles.panelTitle}>A bookshelf worth sharing.</h2>
             <p className={styles.description}>Collect the books you recommend in one place and share your shelf with friends.</p>
-            <img className={`${styles.cover} ${styles.coverFirst}`} src="/home-covers/elsewhere.svg" width="100" height="145" alt="" />
-            <img className={`${styles.cover} ${styles.coverSecond}`} src="/home-covers/slow-mornings.svg" width="100" height="145" alt="" />
+            <img className={`${styles.cover} ${styles.coverFirst}`} src="/home-covers/little-women.svg" width="100" height="145" alt="" />
+            <img className={`${styles.cover} ${styles.coverSecond}`} src="/home-covers/monte-cristo.svg" width="100" height="145" alt="" />
           </article>
           <article className={`${styles.panel} ${styles.discover}`}>
             <div className={styles.rule} aria-hidden="true" />
             <p className={styles.tag}>03 / DISCOVER</p>
             <h2 className={styles.panelTitle}>Find a book that fits your mood.</h2>
             <p className={styles.description}>Explore suggestions based on your reading, or describe what you fancy and ask AI for ideas.</p>
-            <img className={`${styles.cover} ${styles.coverFirst}`} src="/home-covers/tides.svg" width="100" height="145" alt="" />
-            <img className={`${styles.cover} ${styles.coverSecond}`} src="/home-covers/paper-gardens.svg" width="100" height="145" alt="" />
+            <img className={`${styles.cover} ${styles.coverFirst}`} src="/home-covers/frankenstein.svg" width="100" height="145" alt="" />
+            <img className={`${styles.cover} ${styles.coverSecond}`} src="/home-covers/dracula.svg" width="100" height="145" alt="" />
           </article>
         </section>
       </main>
