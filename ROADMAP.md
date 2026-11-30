@@ -8,7 +8,7 @@ BookLog
 
 User Stories & Product Roadmap
 
-booklogapp.com  ·  Last updated: 27 November 2026
+booklogapp.com  ·  Last updated: 30 November 2026
 
 ## Part 1 — Live Features
 
