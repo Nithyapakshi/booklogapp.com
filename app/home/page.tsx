@@ -4,6 +4,7 @@ import styles from "./home.module.css"
 import HomeSections from "./home-sections"
 import { PUBLIC_ORIGIN, HOME_DESCRIPTION, HOME_TITLE } from "@/lib/public-discovery"
 import { HOME_FAQ, faqAnswerText } from "@/lib/home-faq"
+import { organization, jsonLd } from "@/lib/structured-data"
 
 export const metadata: Metadata = {
   title: HOME_TITLE,
@@ -54,6 +55,7 @@ export default function HomePage() {
     <div className={styles.home}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(application).replace(/</g, "\\u003c") }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(organization) }} />
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <div className={styles.brand}><BookLogLogo />BookLog</div>

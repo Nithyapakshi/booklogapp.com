@@ -3,6 +3,7 @@ import Link from "next/link"
 import home from "../home/home.module.css"
 import styles from "./page.module.css"
 import { PUBLIC_ORIGIN } from "@/lib/public-discovery"
+import { organization, webApplication, jsonLd } from "@/lib/structured-data"
 
 // Public landing page for readers moving from Goodreads (growth plan, Nov 2026).
 // Static: no data, no sign-in. Visits are counted by signup source capture (lib/signup-source.ts):
@@ -48,6 +49,8 @@ const STEPS = [
 export default function GoodreadsAlternativePage() {
   return (
     <div className={home.home}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webApplication) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(organization) }} />
       <header className={home.header}>
         <div className={home.headerInner}>
           <Link href="/home" className={`${home.brand} ${styles.brandLink}`}><BookLogLogo />BookLog</Link>
