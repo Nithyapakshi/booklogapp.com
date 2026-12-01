@@ -178,7 +178,7 @@ booklogapp.com  ·  Last updated: 1 December 2026
 
 | Feature | Description | Status | Notes |
 | --- | --- | --- | --- |
-| PWA (Progressive Web App) | Installable web app as interim step before native app | 🔜  PLANNED | Optional mobile-web path; not a prerequisite delaying native feasibility. 30 Nov 2026: installable on Chrome/Android (manifest, icons, theme colour; opens on the library; no service worker or offline), #110. |
+| PWA (Progressive Web App) | Installable web app as interim step before native app | 🔜  PLANNED | Optional mobile-web path; not a prerequisite delaying native feasibility. Not built. 30 Nov 2026 (#110): a Chrome home-screen shortcut only (manifest, icons, theme colour; opens on the library). This is not a PWA: no service worker, no offline. PWA assessment and go or no-go are on the project plan. |
 | Native iOS & Android app | Locally bundled Capacitor client reusing existing screens/backend | PLAN PREPARED | Build not approved. Prove sign-in/search/add/status/note/relaunch on both devices; RN/Expo fallback only if needed. |
 | Offline access | View library without an internet connection | 🔲  NOT STARTED | Viewing first; no offline writes or conflict handling approved. |
 | Home screen widget | Widget showing currently reading book | 🔲  NOT STARTED |  |
