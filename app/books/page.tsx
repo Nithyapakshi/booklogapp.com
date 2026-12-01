@@ -15,7 +15,7 @@ import React, { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useBooks, mapTabToStatus } from "@/lib/book-context"
-import BookCard, { menuOpensUp } from "@/components/book-card"
+import BookCard, { menuOpensUp, isAlsoRecommended, RecommendedMark } from "@/components/book-card"
 import BookSearch from "@/components/book-search"
 import { SHELF_LABEL, TAB_FOR_STATUS, TAB_LABEL } from "@/lib/shelf-labels"
 import { StarterBooksLine } from "@/components/starter-books"
@@ -79,7 +79,8 @@ function BookListRow({ book, removeBook }: { book: Book; removeBook: (id: string
   const [writeError, setWriteError] = useState<string | null>(null)
   const [rating, setRating] = useState<number>(book.selfRating || 0)
   useEffect(() => { setRating(book.selfRating || 0) }, [book.selfRating])
-  const { moveBook: moveStoredBook, updateRating } = useBooksContext()
+  const { moveBook: moveStoredBook, updateRating, books: shelves } = useBooksContext()
+  const alsoRecommended = isAlsoRecommended(book, shelves)
   const amazonUrl = useAmazonUrl(book.title, book.author)
 
   const handleStarClick = async (star: number) => {
@@ -135,6 +136,7 @@ function BookListRow({ book, removeBook }: { book: Book; removeBook: (id: string
             </span>
           )}
           <div className="max-w-[260px]"><ProgressLine book={book} compact /></div>
+          {alsoRecommended && <RecommendedMark />}
         {(book.status === "queued" || book.status === "recommended") && (
           <a
             className="bl-list-amazon"
@@ -184,7 +186,7 @@ function BookListRow({ book, removeBook }: { book: Book; removeBook: (id: string
               {book.status !== "reading"     && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("reading")}>Move to Reading</div>}
               {book.status !== "queued"      && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("queued")}>Move to Want to Read</div>}
               {book.status !== "completed"   && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("completed")}>Move to Completed</div>}
-              {book.status !== "recommended" && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" title="Moves this book into My Recommendations" onClick={() => moveBook("recommended")}>&#9733; Move to Recommendations</div>}
+              {book.status !== "recommended" && !alsoRecommended && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" title="Adds this book to My Recommendations" onClick={() => moveBook("recommended")}>&#9733; Recommend</div>}
               {book.status !== "onHold"      && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("onHold")}>Move to On Hold</div>}
               <div
                 className="px-4 py-2 text-sm hover:bg-accent cursor-pointer"
