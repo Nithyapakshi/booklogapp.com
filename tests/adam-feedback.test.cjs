@@ -76,4 +76,12 @@ test("point 3: Recommend label, hidden once recommended, and a Recommended mark 
   assert.equal(mod.exports.isAlsoRecommended({ id: "a", status: "completed" }, { recommended: [{ id: "a" }] }), true)
   assert.equal(mod.exports.isAlsoRecommended({ id: "a", status: "completed" }, { recommended: [] }), false)
   assert.equal(mod.exports.isAlsoRecommended({ id: "a", status: "recommended" }, { recommended: [{ id: "a" }] }), false)
+test("both add dropdowns list shelves in the same order, and the home page uses Want to Read", () => {
+  const order = s => [...s.matchAll(/<option value="(\w+)">/g)].map(m => m[1])
+  const expected = ["reading", "queued", "completed", "onHold", "recommended"]
+  assert.deepEqual(order(read("components/book-details-dialog.tsx")), expected)
+  assert.deepEqual(order(read("app/books/add/page.tsx")), expected)
+  const home = read("app/home/home-sections.tsx")
+  assert.equal(home.includes('"QUEUED"'), false)
+  assert.ok(home.includes('"WANT TO READ"'))
 })
