@@ -26,5 +26,5 @@ test("Edit details matches the other menu items, recommendations has a star", ()
     assert.doesNotMatch(s, /<button[^>]*>Edit details<\/button>/)
     assert.match(s, /Edit details<\/div>/)
   }
-  for (const f of ["app/books/page.tsx", "components/book-card.tsx", "components/book-card-dropdown.tsx"]) assert.match(read(f), /&#9733; Move to Recommendations/)
+  for (const f of ["app/books/page.tsx", "components/book-card.tsx", "components/book-card-dropdown.tsx"]) assert.match(read(f), /&#9733; Recommend\s*</)
 })

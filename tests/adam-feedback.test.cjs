@@ -52,3 +52,28 @@ test("Ask AI is disabled while the box is empty and says how long it takes", () 
   assert.match(page, /const ASK_AI_SLOW_MS = 20000/)
   assert.equal(page.includes("Analysing your preferences..."), false)
 })
+
+test("point 3: book_membership copies date precision on every row it creates", () => {
+  const sql = read("supabase/migrations/20261201_membership_keeps_precision.sql")
+  assert.equal((sql.match(/auto_completed,started_at,finished_at,started_precision,finished_precision\)/g) || []).length, 4)
+  assert.equal((sql.match(/st,fi,stp,fip\);/g) || []).length, 4)
+  assert.match(sql, /security invoker/)
+  assert.match(sql, /grant execute on function public\.book_membership\(text,text,boolean\) to authenticated;/)
+})
+
+test("point 3: no second date prompt when a finished book is recommended", () => {
+  const ctx = read("lib/book-context.tsx")
+  assert.match(ctx, /else if \(status === "recommended" && !isValidDate\(existingBook!\.finishedAt\)\) setFinishPrompt/)
+  assert.match(ctx, /if \(status === "recommended" && existingStatus === "reading"\) setFinishPrompt/)
+})
+
+test("point 3: Recommend label, hidden once recommended, and a Recommended mark on the Completed copy", () => {
+  const card = read("components/book-card.tsx"), page = read("app/books/page.tsx")
+  for (const s of [card, page]) { assert.match(s, /!alsoRecommended/); assert.match(s, /<RecommendedMark \/>/); assert.equal(s.includes("Move to Recommendations<"), false) }
+  const mod = { exports: {} }
+  const src = card.slice(card.indexOf("export function isAlsoRecommended"), card.indexOf("export function RecommendedMark"))
+  new Function("module", "exports", require("typescript").transpileModule(src, { compilerOptions: { module: "commonjs" } }).outputText)(mod, mod.exports)
+  assert.equal(mod.exports.isAlsoRecommended({ id: "a", status: "completed" }, { recommended: [{ id: "a" }] }), true)
+  assert.equal(mod.exports.isAlsoRecommended({ id: "a", status: "completed" }, { recommended: [] }), false)
+  assert.equal(mod.exports.isAlsoRecommended({ id: "a", status: "recommended" }, { recommended: [{ id: "a" }] }), false)
+})

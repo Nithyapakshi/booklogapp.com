@@ -12,7 +12,7 @@ test('card menu stays on screen at the left edge, the right edge and in between'
 })
 
 test('menu items and look are unchanged',()=>{
- for(const t of ['Edit details','Move to Reading','Move to Want to Read','Move to Completed','Move to Recommendations','Move to On Hold','Find on Amazon'])assert.ok(c.includes(t),t)
+ for(const t of ['Edit details','Move to Reading','Move to Want to Read','Move to Completed','Recommend','Move to On Hold','Find on Amazon'])assert.ok(c.includes(t),t)
  assert.match(c,/className="fixed bg-card rounded-md shadow-lg border border-border py-1 z-\[9999\] w-40 book-dropdown-menu"/)
 })
 
@@ -37,7 +37,7 @@ test('card menu opens below when it fits, above only when it fits there, and sit
 
 test('list-view menu: opens downward as before, upward only when the whole (taller) menu fits above',()=>{
  const p=fs.readFileSync('app/books/page.tsx','utf8')
- assert.match(p,/import BookCard, \{ menuOpensUp \} from "@\/components\/book-card"/)
+ assert.match(p,/import BookCard, \{ menuOpensUp(, [A-Za-z, ]+)? \} from "@\/components\/book-card"/)
  assert.match(p,/const LIST_MENU_HEIGHT = 330/)
  assert.match(p,/if \(!dropdownOpen && listMenuButtonRef\.current\) setMenuUp\(menuOpensUp\(listMenuButtonRef\.current\.getBoundingClientRect\(\), window\.innerHeight, LIST_MENU_HEIGHT\)\); setDropdownOpen\(!dropdownOpen\)/)
  assert.match(p,/className=\{`absolute right-0 \$\{menuUp \? "bottom-full mb-1" : "mt-1"\} w-44 bg-card rounded-md shadow-lg border border-border py-1 z-50`\}/)
