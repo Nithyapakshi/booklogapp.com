@@ -156,8 +156,8 @@ export function BookDetailsDialog({ book, open, onClose, mode = "view", initialE
                     <option value="reading">{statusLabels.reading}</option>
                     <option value="queued">{statusLabels.queued}</option>
                     <option value="completed">{statusLabels.completed}</option>
-                    <option value="recommended">{statusLabels.recommended}</option>
                     <option value="onHold">{statusLabels.onHold}</option>
+                    <option value="recommended">{statusLabels.recommended}</option>
                   </select>
                 </div>
 
