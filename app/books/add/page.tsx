@@ -12,10 +12,13 @@ import Link from "next/link"
 import { useBooks, type BookStatus } from "@/lib/book-context"
 import { useRouter } from "next/navigation"
 import { track } from "@/lib/usage"
+import { useToast } from "@/hooks/use-toast"
+import { SHELF_LABEL, shelfLabel } from "@/lib/shelf-labels"
 
 export default function AddBookPage() {
   const { createBook, loading, books } = useBooks()
   const router = useRouter()
+  const { toast } = useToast()
   const [duplicate, setDuplicate] = useState<{id: string; title: string; status: string} | null>(null)
   const [saving, setSaving] = useState(false)
   const [near, setNear] = useState<{id: string; title: string; author: string} | null>(null)
@@ -44,7 +47,9 @@ export default function AddBookPage() {
       const result = await createBook({ id: crypto.randomUUID(), title: bookData.title.trim(), author: bookData.author.trim() }, bookData.status as BookStatus)
       if (result.outcome === "duplicate") { setDuplicate(result.books[0]); return }
       track("book.added_from", { source: "manual", shelf: bookData.status })
-      router.push("/books")
+      toast({ title: `Added to ${shelfLabel(bookData.status)}`, type: "success" })
+      // Open the shelf the book went to and scroll to it (same ?show= path as a shared book's "In your library").
+      router.push(`/books?show=${encodeURIComponent(result.books[0].id)}`)
     } catch (e) { setError(e instanceof Error ? e.message : "Book was not saved. Please try again.") }
     finally { setSaving(false) }
   }
@@ -74,11 +79,11 @@ export default function AddBookPage() {
             <div className="space-y-2">
               <Label htmlFor="status">Reading Status</Label>
               <select id="status" value={bookData.status} onChange={e => handleSelectChange("status", e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option value="reading">Currently Reading</option>
-                <option value="queued">Want to Read</option>
-                <option value="completed">Completed</option>
-                <option value="onHold">On Hold</option>
-                <option value="recommended">Recommended</option>
+                <option value="reading">{SHELF_LABEL.reading}</option>
+                <option value="queued">{SHELF_LABEL.queued}</option>
+                <option value="completed">{SHELF_LABEL.completed}</option>
+                <option value="onHold">{SHELF_LABEL.onHold}</option>
+                <option value="recommended">{SHELF_LABEL.recommended}</option>
               </select>
             </div>
           </div>
@@ -91,7 +96,7 @@ export default function AddBookPage() {
             <Link className="underline" href={`/books?book=${encodeURIComponent(near.id)}`}>View existing book</Link>
           </div>}
           {duplicate && <div role="alert" className="rounded-md border p-4 bg-amber-50 dark:bg-muted">
-            <p>Already in your library: {duplicate.title} ({({reading: "Reading", queued: "Queued", completed: "Completed", recommended: "Recommendations", onHold: "On Hold"} as Record<string, string>)[duplicate.status] || duplicate.status})</p>
+            <p>Already in your library: {duplicate.title} ({shelfLabel(duplicate.status)})</p>
             <Link className="underline" href={`/books?book=${encodeURIComponent(duplicate.id)}`}>View existing book</Link>
           </div>}
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{error}</p>}

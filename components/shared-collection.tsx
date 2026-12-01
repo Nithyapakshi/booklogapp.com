@@ -12,8 +12,8 @@ import { track } from "@/lib/usage"
 import { rememberShareOpen } from "@/lib/signup-source"
 
 type Shelf = "reading" | "queued" | "completed" | "onHold" | "recommended"
-const SHELVES: { value: Shelf; label: string }[] = [{value:"reading",label:"Reading"},{value:"queued",label:"Queued"},{value:"completed",label:"Completed"},{value:"onHold",label:"On Hold"},{value:"recommended",label:"Recommendations"}]
-const shelfLabel = (v: Shelf) => SHELVES.find(s=>s.value===v)?.label || "Queued"
+const SHELVES: { value: Shelf; label: string }[] = [{value:"reading",label:"Reading"},{value:"queued",label:"Want to Read"},{value:"completed",label:"Completed"},{value:"onHold",label:"On Hold"},{value:"recommended",label:"Recommendations"}]
+const shelfLabel = (v: Shelf) => SHELVES.find(s=>s.value===v)?.label || "Want to Read"
 type Step = "browse" | "auth" | "review" | "done" | "allSaved"
 type Outcome = { added: { item: SharedCollectionItem; id: string | null }[]; failed: SharedCollectionItem[]; already: SharedCollectionItem[] }
 const BTN = { display:"flex", alignItems:"center", justifyContent:"center", width:"100%", height:48, borderRadius:10, fontSize:15, fontWeight:600, textDecoration:"none" } as const

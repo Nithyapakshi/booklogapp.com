@@ -8,7 +8,7 @@ const auth=load('lib/auth-return.ts',()=>path)
 const token='12345678-1234-4234-9234-123456789abc'
 test('preview titles follow board 1: library only for full library with nothing left out',()=>{
  assert.equal(cs.collectionTitle('Pakshiraj',['recommended'],false),"Pakshiraj's recommendations")
- assert.equal(cs.collectionTitle('Pakshiraj',['queued'],false),"Pakshiraj's queued books")
+ assert.equal(cs.collectionTitle('Pakshiraj',['queued'],false),"Pakshiraj wants to read")
  assert.equal(cs.collectionTitle('Pakshiraj',['queued','recommended'],false),'Books from Pakshiraj')
  assert.equal(cs.collectionTitle('Pakshiraj',['reading','queued','completed','recommended'],false),'Books from Pakshiraj')
  assert.equal(cs.collectionTitle('Pakshiraj',['reading','queued','completed','recommended'],true),"Pakshiraj's library")

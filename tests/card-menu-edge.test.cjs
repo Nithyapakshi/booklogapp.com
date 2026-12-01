@@ -12,7 +12,7 @@ test('card menu stays on screen at the left edge, the right edge and in between'
 })
 
 test('menu items and look are unchanged',()=>{
- for(const t of ['Edit details','Move to Reading','Move to Queued','Move to Completed','Move to Recommendations','Move to On Hold','Find on Amazon'])assert.ok(c.includes(t),t)
+ for(const t of ['Edit details','Move to Reading','Move to Want to Read','Move to Completed','Move to Recommendations','Move to On Hold','Find on Amazon'])assert.ok(c.includes(t),t)
  assert.match(c,/className="fixed bg-card rounded-md shadow-lg border border-border py-1 z-\[9999\] w-40 book-dropdown-menu"/)
 })
 

@@ -19,7 +19,7 @@ test('rows are reported as each row set arrives', () => {
 test('library rows stay loading after 10 seconds, never declare empty while in flight', () => {
   const p = read('app/books/page.tsx')
   assert.match(p, /setRowsTimedOut\(true\) \}, 10000\)/)
-  assert.match(p, /No library-based rows are ready to show\. Describe what you enjoy in the Ask AI box above/)
+  assert.match(p, /Picks from your library appear as you add and rate more books\. For now, tell us what you are in the mood for in the box above\./)
   assert.match(p, /!rowsLoading && !rowsFailed && specs\.length > 0/)
 })
 

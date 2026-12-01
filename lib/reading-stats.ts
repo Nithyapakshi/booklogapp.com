@@ -40,6 +40,9 @@ export type ReadingStats = {
   missingRatings: GapBook[]
   byYear: { year: number; count: number }[] // every year from the first to the last dated year, gaps as 0
   defaultYear: number | null // current year if it has dated books, else the latest year that does
+  // Starter view only (fewer than STATS_MIN_FINISHED books): something real from the first finished book.
+  finishedThisYear: number // finished books dated in the current calendar year
+  starterRating: number | null // average of every rated finished book, from 1 rating (the full view keeps STATS_MIN_RATED)
 }
 
 type Finished = StatsBook & { onCompleted: boolean; onRecommended: boolean }
@@ -180,5 +183,7 @@ export function readingStats(shelves: Shelves, today: Date = new Date()): Readin
     missingRatings: books.filter(b => ratingOf(b) === 0).sort(byTitle).map(gap),
     byYear,
     defaultYear,
+    finishedThisYear: years.filter(y => y === thisYear).length,
+    starterRating: rated > 0 ? Math.round((ratings.reduce((a, b) => a + b, 0) / rated) * 10) / 10 : null,
   }
 }

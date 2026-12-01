@@ -14,8 +14,8 @@ import { rememberShareOpen } from "@/lib/signup-source"
 type Snapshot = SharedSnapshot & { description?: string }
 type Shelf = "reading" | "queued" | "completed" | "onHold" | "recommended"
 // The reader chooses where the book goes in their own library (any shelf, On Hold included).
-const SHELVES: { value: Shelf; label: string }[] = [{value:"reading",label:"Reading"},{value:"queued",label:"Queued"},{value:"completed",label:"Completed"},{value:"onHold",label:"On Hold"},{value:"recommended",label:"Recommendations"}]
-const shelfLabel = (value: Shelf) => SHELVES.find(s=>s.value===value)?.label || "Queued"
+const SHELVES: { value: Shelf; label: string }[] = [{value:"reading",label:"Reading"},{value:"queued",label:"Want to Read"},{value:"completed",label:"Completed"},{value:"onHold",label:"On Hold"},{value:"recommended",label:"Recommendations"}]
+const shelfLabel = (value: Shelf) => SHELVES.find(s=>s.value===value)?.label || "Want to Read"
 const ACTION = {padding:"14px 24px",width:"100%",maxWidth:320,borderRadius:8,display:"block",margin:"12px auto 0",textDecoration:"none",fontSize:15,textAlign:"center"} as const
 export function SharedBook({token,initialBook,coded=false}:{token:string;initialBook?:Snapshot|null;coded?:boolean}) {
   const [detailOpen,setDetailOpen]=useState(false),[libraryId,setLibraryId]=useState<string|null>(null)

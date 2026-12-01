@@ -105,7 +105,7 @@ test("survey pops over My Books only, never on the landing page", () => {
 test("Discover keeps the AI box and only falls back to survey rows when the library yields none", () => {
   const p = fs.readFileSync("app/books/page.tsx", "utf8")
   assert.ok(p.includes("Tell us what you like"), "desktop AI box kept")
-  assert.ok(p.includes("Ask for something specific..."), "mobile AI bar kept")
+  assert.ok(p.includes("Tell us what you are in the mood for"), "mobile AI bar kept")
   assert.ok(p.includes("specs.length === 0 && surveyAnswers"), "survey rows only when no library specs")
 })
 
