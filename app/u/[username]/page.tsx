@@ -69,7 +69,7 @@ export default async function PublicProfilePage({ params }: Props) {
     { key: "recommended", label: "Recommendations", books: recommended },
     ...(showFullLibrary ? [
       { key: "reading", label: "Reading", books: reading },
-      { key: "queued", label: "Queued", books: queued },
+      { key: "queued", label: "Want to Read", books: queued },
       { key: "completed", label: "Completed", books: completed },
       { key: "onHold", label: "On Hold", books: onHold },
     ] : []),

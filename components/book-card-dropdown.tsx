@@ -57,7 +57,7 @@ export function BookCardDropdown({ book, isOpen, onClose, onMove, anchorRect }: 
       )}
       {book.status !== "queued" && (
         <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => onMove("queued")}>
-          Move to Queued
+          Move to Want to Read
         </div>
       )}
       {book.status !== "completed" && (

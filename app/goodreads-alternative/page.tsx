@@ -43,7 +43,7 @@ const REASONS = [
 const STEPS = [
   { title: "Export from Goodreads", text: "On the Goodreads website, go to My Books, then Import and export, then Export Library. You get a CSV file." },
   { title: "Upload it to BookLog", text: "Sign up with Google or email. In Settings, choose Import from Goodreads, pick the file, check the summary, then import." },
-  { title: "Your shelves are ready", text: "Read books go to Completed, currently-reading to Reading, and want-to-read to Queued. Pick your next read." },
+  { title: "Your shelves are ready", text: "Read books go to Completed, currently-reading to Reading, and to-read to Want to Read. Pick your next read." },
 ]
 
 export default function GoodreadsAlternativePage() {
@@ -76,7 +76,7 @@ export default function GoodreadsAlternativePage() {
             <div className={styles.pills}>
               <span className={`${styles.pill} ${styles.pillOn}`}>Completed</span>
               <span className={styles.pill}>Reading</span>
-              <span className={styles.pill}>Queued</span>
+              <span className={styles.pill}>Want to Read</span>
             </div>
             <div className={styles.covers}>
               {COVERS.map((c, i) => <img key={i} src={`/home-covers/${c}.svg`} alt="" width="100" height="145" />)}

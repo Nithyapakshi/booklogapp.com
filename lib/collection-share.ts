@@ -6,7 +6,7 @@ export type ShareSource = "recommended" | "reading" | "queued" | "completed"
 // Chooser order. On Hold is never a shared source.
 export const SHARE_SOURCES: { value: ShareSource; label: string; hint: string }[] = [
   { value: "recommended", label: "Recommendations", hint: "Books you recommend" },
-  { value: "queued", label: "Queued", hint: "Books you plan to read" },
+  { value: "queued", label: "Want to Read", hint: "Books you plan to read" },
   { value: "reading", label: "Reading", hint: "Books you are reading now" },
   { value: "completed", label: "Completed", hint: "Books you have finished" },
 ]
@@ -21,13 +21,13 @@ export function sourceHeading(name: string, source: ShareSource): string {
   if (source === "recommended") return `${name} recommends`
   if (source === "reading") return `${name} is reading`
   if (source === "completed") return `${name} has read`
-  return `${name}'s queued books`
+  return `${name} wants to read`
 }
 // Collection link-preview title (board 1). "library" only for a full library with nothing left out.
 export function collectionTitle(name: string, sources: ShareSource[], fullLibrary: boolean): string {
   if (fullLibrary) return `${name}'s library`
   if (sources.length === 1 && sources[0] === "recommended") return `${name}'s recommendations`
-  if (sources.length === 1 && sources[0] === "queued") return `${name}'s queued books`
+  if (sources.length === 1 && sources[0] === "queued") return `${name} wants to read`
   return `Books from ${name}`
 }
 export function pageTitle(name: string, sources: ShareSource[]): string {

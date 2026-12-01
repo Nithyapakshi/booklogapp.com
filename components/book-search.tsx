@@ -1,5 +1,6 @@
 "use client"
 
+import { SHELF_LABEL } from "@/lib/shelf-labels"
 import type React from "react"
 
 import { useState, useEffect, useMemo } from "react"
@@ -14,7 +15,7 @@ import { BookDetailsDialog } from "@/components/book-details-dialog"
 import { Button } from "@/components/ui/button"
 import { useBooks } from "@/lib/book-context"
 
-export default function BookSearch() {
+export default function BookSearch({ onAdded }: { onAdded?: (status: string, bookId: string) => void } = {}) {
   const [searchError, setSearchError] = useState<string | null>(null)
   const [searchAttempt, setSearchAttempt] = useState(0)
   const [query, setQuery] = useState("")
@@ -31,13 +32,7 @@ export default function BookSearch() {
 
   const findInLibrary = (id: string, title: string, author: string) => allMyBooks.find(b => sameBook(b, {id, title, author}))
 
-  const statusLabel: Record<string, string> = {
-    reading:     "Reading",
-    queued:      "Queued",
-    completed:   "Completed",
-    recommended: "Recommendations",
-    onHold:      "On Hold",
-  }
+  const statusLabel: Record<string, string> = SHELF_LABEL
 
   useEffect(() => {
     let active = true
@@ -209,7 +204,7 @@ const handleBookSelect = async (book: BookSearchResult) => {
         </div>
       )}
 
-      <BookDetailsDialog book={selectedBook} open={dialogOpen} onClose={() => { setDialogOpen(false); setQuery(""); setResults([]); setSelectedBookInLibrary(false); setFromScan(false) }} latestEditionNotice={fromScan} mode={selectedBookInLibrary ? "view" : "add"} source={fromScan ? "barcode" : "search"} />
+      <BookDetailsDialog book={selectedBook} open={dialogOpen} onClose={() => { setDialogOpen(false); setQuery(""); setResults([]); setSelectedBookInLibrary(false); setFromScan(false) }} latestEditionNotice={fromScan} mode={selectedBookInLibrary ? "view" : "add"} source={fromScan ? "barcode" : "search"} onAdded={onAdded} />
     </div>
   )
 }

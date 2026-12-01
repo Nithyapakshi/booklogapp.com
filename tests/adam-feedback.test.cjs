@@ -1,0 +1,54 @@
+// Adam's feedback (30 Nov 2026): one shelf name everywhere, land where the book went, Ask AI never silent.
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const ts = require("typescript")
+const read = p => fs.readFileSync(p, "utf8")
+function load(path) { const mod = { exports: {} }; new Function("module", "exports", "require", ts.transpileModule(read(path), { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText)(mod, mod.exports, require); return mod.exports }
+const shelves = load("lib/shelf-labels.ts")
+
+test("one name per shelf, and stored values are unchanged", () => {
+  assert.deepEqual(shelves.SHELF_LABEL, { reading: "Reading", queued: "Want to Read", completed: "Completed", onHold: "On Hold", recommended: "Recommendations" })
+  assert.equal(shelves.shelfLabel("queued"), "Want to Read")
+  assert.equal(shelves.shelfLabel("unknown"), "unknown")
+})
+
+test("tab keys stay as they were, so shelf.opened usage history stays comparable", () => {
+  assert.equal(shelves.TAB_FOR_STATUS.queued, "Queued")
+  assert.equal(shelves.TAB_LABEL.Queued, "Want to Read")
+  const page = read("app/books/page.tsx")
+  assert.match(page, /track\("shelf\.opened", \{ shelf: tab\.name \}\)/)
+  assert.match(page, /\{ name: "Queued",/)
+})
+
+test("no add screen offers the old names", () => {
+  for (const f of ["components/book-details-dialog.tsx", "app/books/add/page.tsx", "components/starter-books.tsx", "components/book-search.tsx"]) {
+    const s = read(f)
+    for (const old of ["Currently Reading", ">Want to Read<", "My Recommendation\"", "\"Queued\""]) assert.equal(s.includes(old), false, `${f}: ${old}`)
+  }
+})
+
+test("add by hand lands on the book's shelf with a toast", () => {
+  const s = read("app/books/add/page.tsx")
+  assert.match(s, /router\.push\(`\/books\?show=\$\{encodeURIComponent\(result\.books\[0\]\.id\)\}`\)/)
+  assert.match(s, /toast\(\{ title: `Added to \$\{shelfLabel\(bookData\.status\)\}`/)
+  assert.equal(s.includes('router.push("/books")'), false)
+})
+
+test("search and barcode adds open the book's shelf; only My Books and Recommendations search pass it", () => {
+  assert.match(read("components/book-details-dialog.tsx"), /onClose\(\); onAdded\?\.\(status, result\.books\[0\]\.id\)/)
+  const page = read("app/books/page.tsx")
+  assert.equal((page.match(/<BookSearch onAdded=\{openAddedBook\} \/>/g) || []).length, 2)
+  assert.match(page, /const openAddedBook = \(_status: string, bookId: string\) => \{ setLocateId\(bookId\); setLocateStage\("tab"\) \}/)
+  // Discover's own dialog does not switch shelves.
+  assert.match(page, /source="discover" \/>/)
+})
+
+test("Ask AI is disabled while the box is empty and says how long it takes", () => {
+  const page = read("app/books/page.tsx")
+  assert.match(page, /disabled=\{isLoading \|\| !prompt\.trim\(\)\}/)
+  assert.match(page, /Finding \$\{ASK_AI_COUNT\} books, usually 10 to 20 seconds/)
+  assert.match(page, /"Still working, almost there"/)
+  assert.match(page, /const ASK_AI_SLOW_MS = 20000/)
+  assert.equal(page.includes("Analysing your preferences..."), false)
+})

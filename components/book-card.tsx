@@ -242,7 +242,7 @@ export default function BookCard({ book, removeBook }: BookCardProps) {
           )}
           {book.status !== "queued" && (
             <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("queued")}>
-              Move to Queued
+              Move to Want to Read
             </div>
           )}
           {book.status !== "completed" && (

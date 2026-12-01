@@ -31,15 +31,15 @@ export function QueueShuffle({books,busy,onMakeNext}:{books:Book[];busy:boolean;
     setState(prev => pickNext(ids,prev))
   }
   const openDetails = () => { track("queue.shuffle_details",{},book.id); setDetailsOpen(true) }
-  return <><section aria-label="From your queue" className="flex gap-3.5 items-start rounded-xl border border-border bg-card p-3.5 mt-4">
+  return <><section aria-label="From Want to Read" className="flex gap-3.5 items-start rounded-xl border border-border bg-card p-3.5 mt-4">
     <button type="button" aria-label={`Open details for ${book.title}`} onClick={openDetails} className="shrink-0">{book.cover ? <img src={book.cover} alt="" style={{width:64,height:96,objectFit:"contain"}}/> : <div aria-hidden="true" className="bg-muted rounded" style={{width:64,height:96}}/>}</button>
     <div className="min-w-0 flex-1">
-      <h2 className="text-xs uppercase tracking-wide text-muted-foreground">From your queue</h2>
+      <h2 className="text-xs uppercase tracking-wide text-muted-foreground">From Want to Read</h2>
       <button type="button" onClick={openDetails} className="block mt-1 break-words text-left hover:underline" style={{fontFamily:"Georgia, serif",fontSize:17}}>{book.title}</button>
       <p className="text-sm text-muted-foreground mt-0.5 break-words">{book.author}{book.genre ? ` · ${book.genre}` : ""}</p>
       <div className="flex flex-wrap gap-2 mt-3">
         <button type="button" disabled={busy} onClick={() => onMakeNext(book)} className="rounded-lg px-3.5 min-h-11 text-sm font-semibold disabled:opacity-40" style={{background:"var(--bl-c17f3e)",color:"var(--bl-primary-ink)"}}>{busy?"Saving...":"Make it my next read"}</button>
-        <button type="button" disabled={busy} onClick={shuffle} aria-label="Shuffle to another queued book" className="rounded-lg border border-border px-3 min-h-11 text-sm text-muted-foreground flex items-center gap-1.5 disabled:opacity-40">
+        <button type="button" disabled={busy} onClick={shuffle} aria-label="Shuffle to another Want to Read book" className="rounded-lg border border-border px-3 min-h-11 text-sm text-muted-foreground flex items-center gap-1.5 disabled:opacity-40">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Shuffle
         </button>
       </div>

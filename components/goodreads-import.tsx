@@ -8,7 +8,7 @@ import { planImport, runImport, currentImport, subscribeImport, clearFinishedImp
 import { todayLocal } from "@/lib/reading-dates"
 import { track } from "@/lib/usage"
 
-const LABELS: Record<ImportBook["status"], string> = { completed: "Completed", reading: "Reading", queued: "Queued", onHold: "On Hold" }
+const LABELS: Record<ImportBook["status"], string> = { completed: "Completed", reading: "Reading", queued: "Want to Read", onHold: "On Hold" }
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
 const secondaryButton = (busy: boolean) => ({ background: "var(--bl-fff)", color: "var(--bl-c17f3e)", border: "1px solid var(--bl-c17f3e)", borderRadius: "6px", padding: "8px 18px", fontSize: "13px", fontFamily: "'DM Sans', sans-serif", cursor: busy ? "not-allowed" : "pointer", fontWeight: 600, opacity: busy ? 0.7 : 1 } as const)
