@@ -20,6 +20,12 @@ test('book club links carry the agreed tags',async()=>{
  for(const c of ['bookends','downtown','elf','bookcellar'])assert.equal(m['/go/'+c],`/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=${c}`)
 })
 
+test('A Few Good Pages (Dubai) carries the agreed tags',async()=>{
+ const {shortLinkRedirects}=await import('../lib/short-links.mjs')
+ const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
+ assert.equal(m['/go/afewgoodpages'],'/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=afewgoodpages')
+})
+
 test('book clubs beyond Dubai carry the agreed tags',async()=>{
  const {shortLinkRedirects}=await import('../lib/short-links.mjs')
  const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
