@@ -20,6 +20,13 @@ test('book club links carry the agreed tags',async()=>{
  for(const c of ['bookends','downtown','elf','bookcellar'])assert.equal(m['/go/'+c],`/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=${c}`)
 })
 
+test('personal network links carry the agreed tags',async()=>{
+ const {shortLinkRedirects}=await import('../lib/short-links.mjs')
+ const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
+ assert.equal(m['/go/linkedin'],'/home?utm_source=linkedin&utm_medium=social&utm_campaign=dec1_post')
+ assert.equal(m['/go/whatsapp'],'/home?utm_source=whatsapp&utm_medium=social&utm_campaign=dec1_post')
+})
+
 test('a bad tag is refused at build time',async()=>{
  const {shortLinkRedirects}=await import('../lib/short-links.mjs')
  assert.throws(()=>shortLinkRedirects({'Bad Slug':{source:'x',medium:'y',campaign:'z'}}))
