@@ -1,0 +1,23 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs')
+
+test('a rate-limited signup says the email is on its way',async()=>{
+ const {signupErrorText,SIGNUP_RATE_LIMIT_TEXT}=await import('../lib/signup-error.mjs')
+ assert.equal(signupErrorText({status:429,code:'over_email_send_rate_limit',message:'email rate limit exceeded'}),SIGNUP_RATE_LIMIT_TEXT)
+ assert.equal(signupErrorText({message:'Email rate limit exceeded'}),SIGNUP_RATE_LIMIT_TEXT)
+ assert.match(SIGNUP_RATE_LIMIT_TEXT,/inbox/)
+ assert.match(SIGNUP_RATE_LIMIT_TEXT,/spam/)
+})
+
+test('other signup errors keep their own text',async()=>{
+ const {signupErrorText}=await import('../lib/signup-error.mjs')
+ assert.equal(signupErrorText({message:'Password should be at least 6 characters.'}),'Password should be at least 6 characters.')
+ assert.equal(signupErrorText({}),'An unexpected error occurred')
+ assert.equal(signupErrorText(null),'An unexpected error occurred')
+})
+
+test('the signup page uses it and the confirmation message mentions spam',()=>{
+ const s=fs.readFileSync(__dirname+'/../app/signup/page.tsx','utf8')
+ assert.match(s,/setError\(signupErrorText\(error\)\)/)
+ assert.equal((s.match(/look in spam or promotions too/g)||[]).length,2)
+ assert.match(s,/takes you straight to your library/)
+})
