@@ -13,7 +13,7 @@ import { useAmazonUrl } from "@/hooks/use-amazon-url"
 import { track } from "@/lib/usage"
 import { ProgressLine } from "@/components/reading-progress"
 import { ConfirmRemoveBook } from "@/components/confirm-remove-book"
-import { RecommendNudge, shouldNudge, markNudged } from "@/components/recommend-nudge"
+import { RecommendNudge, shouldNudge, markNudged, takePendingNudge, onNudgeOffer } from "@/components/recommend-nudge"
 
 interface BookCardProps {
   book: Book
@@ -40,6 +40,12 @@ export default function BookCard({ book, removeBook }: BookCardProps) {
   const [rating, setRating] = useState<number>(book.selfRating || 0)
   const [nudge, setNudge] = useState(false)
   useEffect(() => { setRating(book.selfRating || 0) }, [book.selfRating])
+  // A book just marked Completed with 5 stars through the finish dialog asks for its strip here.
+  useEffect(() => {
+    const check = () => { if (book.status === "completed" && takePendingNudge(book.id)) setNudge(true) }
+    check()
+    return onNudgeOffer(check)
+  }, [book.id, book.status])
 
   const { moveBook: moveStoredBook, updateRating } = useBooks()
   const amazonUrl = useAmazonUrl(book.title, book.author)
@@ -50,7 +56,7 @@ export default function BookCard({ book, removeBook }: BookCardProps) {
     setWriteError(null)
     try { await updateRating(book.id, star); setRating(star) }
     catch { setWriteError("Rating was not saved. Please try again."); return }
-    // After a saved 4 or 5 star rating on a finished book: one small offer, once per book.
+    // After a saved 5 star rating on a finished book: one small offer, once per book.
     try { if (shouldNudge(book, star)) { markNudged(book.id); setNudge(true) } } catch { /* never affects rating */ }
   }
 
