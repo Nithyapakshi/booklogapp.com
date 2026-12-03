@@ -1,5 +1,5 @@
 "use client"
-// After a reader rates a finished book 4 or 5 stars, one small strip offers two actions:
+// After a reader gives a finished book 5 stars, one small strip offers two actions:
 // add it to their Recommendations, or send it to a friend (which also adds it to Recommendations).
 // Shown once per book on this device. It only calls actions that already exist, and any failure hides it.
 import { useEffect, useState } from "react"
@@ -9,7 +9,7 @@ import { BookShareControls } from "@/components/book-share-controls"
 import { track } from "@/lib/usage"
 import type { Book } from "@/types"
 
-export const NUDGE_MIN_RATING = 4
+export const NUDGE_MIN_RATING = 5
 // The "booklog.heal:" prefix is cleared on sign-out (components/auth/auth-provider.tsx), so this marker
 // does not stay on a shared device. It holds only a book id, never a name or email.
 const nudgeKey = (bookId: string) => `booklog.heal:nudge:${bookId}`
@@ -21,6 +21,27 @@ export function shouldNudge(book: { id: string; status: string }, rating: number
 
 export function markNudged(bookId: string): void {
   try { window.localStorage.setItem(nudgeKey(bookId), "1") } catch { /* the nudge just may show again */ }
+}
+
+// A book just marked Completed with 5 stars (through the finish dialog) asks its tile to show the strip.
+// Pending ids wait here until the tile for that book is on screen; each book is offered at most once per device.
+const NUDGE_EVENT = "booklog:nudge-offer"
+const pending = new Set<string>()
+export function offerNudge(bookId: string): void {
+  try {
+    if (window.localStorage.getItem(nudgeKey(bookId)) === "1") return
+    pending.add(bookId)
+    window.dispatchEvent(new Event(NUDGE_EVENT))
+  } catch { /* the offer is optional */ }
+}
+export function takePendingNudge(bookId: string): boolean {
+  if (!pending.delete(bookId)) return false
+  markNudged(bookId)
+  return true
+}
+export function onNudgeOffer(handler: () => void): () => void {
+  window.addEventListener(NUDGE_EVENT, handler)
+  return () => window.removeEventListener(NUDGE_EVENT, handler)
 }
 
 type Step = "ask" | "added" | "sending" | "closed"
@@ -35,7 +56,7 @@ export function RecommendNudge({ book }: { book: Book }) {
   // The books page already holds a recommended copy when this answers "duplicate"; that counts as added.
   async function addToRecommendations(): Promise<boolean> {
     setBusy(true)
-    try { await moveBook(book, "recommended"); return true }
+    try { await moveBook(book, "recommended", { skipPrompt: true }); return true }
     catch { return false }
     finally { setBusy(false) }
   }
