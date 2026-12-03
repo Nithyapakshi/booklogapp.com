@@ -57,7 +57,8 @@ export default function LoginPage() {
       })
 
       if (error) {
-        setError(`Login error: ${error.message}`)
+        const code = (error as { code?: string }).code
+        setError(code === "email_not_confirmed" || /email not confirmed/i.test(error.message) ? "Please check your inbox and your spam folder, and click the link in our email to confirm your account. Then log in again." : `Login error: ${error.message}`)
         setIsLoading(false)
         return
       }
