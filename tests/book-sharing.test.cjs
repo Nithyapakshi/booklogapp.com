@@ -37,7 +37,7 @@ test('receiver adds only new books to the shelf they choose, and waits for libra
 })
 test('one Share entry per surface: My Books/Recommendations popup, book details, none on cards or Settings',()=>{
  const books=read('app/books/page.tsx');assert.match(books,/sidebarTab !== "discover" && sidebarTab !== "stats" && <ShareButton onClick=\{\(\) => setCollectionShareOpen\(true\)\} \/>/);assert.match(books,/<CollectionSharePopup/)
- const settings=read('app/settings/page.tsx');assert.doesNotMatch(settings,/ShareControls/);assert.match(settings,/profile_visibility: sharingOn \? "public" : "private"/)
+ const settings=read('app/settings/page.tsx');assert.doesNotMatch(settings,/ShareControls/);assert.doesNotMatch(settings,/profile_visibility|share_mode|sharingOn/)
  assert.match(read('components/book-details-dialog.tsx'),/<BookShareControls/)
  assert.doesNotMatch(read('components/book-card.tsx'),/ShareControls|ShareButton/)
  const s=read('components/share-controls.tsx');assert.match(s,/await navigator.clipboard.writeText\(url\); setMessage\("Copied!"\)/)
