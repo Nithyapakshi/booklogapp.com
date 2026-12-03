@@ -15,8 +15,8 @@ const sections = [
   ],
   [
     "What other people can see",
-    "Your personal notes are not included on shared profile pages or single-book links. If you enable profile sharing in Settings, your public profile can show your name, username, selected books, reading status and ratings. You can choose recommendations only or your full library, and turn profile sharing off in Settings.",
-    "Creating a single-book link stores a separate snapshot of your Settings display name, the book's title, author and cover. Anyone with that link can view and forward it, even if your profile is private. These links do not expire and there is no Stop sharing control. Making your profile private, editing a book or removing it from your library does not revoke an existing single-book snapshot. Contact us if you want help with a shared link. BookLog cannot remove copies or screenshots someone else has already saved.",
+    "Your personal notes are not included on shared profile pages or single-book links. BookLog no longer offers public profiles, and no new ones can be created. Profiles that were shared before this change stay live while the account is active, showing a name, username, selected books, reading status and ratings.",
+    "Creating a single-book link stores a separate snapshot of your Settings display name, the book's title, author and cover. Anyone with that link can view and forward it, even if your profile is private. These links do not expire and there is no Stop sharing control. Editing a book or removing it from your library does not revoke an existing single-book snapshot. Contact us if you want help with a shared link. BookLog cannot remove copies or screenshots someone else has already saved.",
     "Using the WhatsApp button opens WhatsApp with the link prepared. You choose the recipient and whether to send. WhatsApp handles activity in its service under its own privacy policy."
   ],
   [
@@ -37,7 +37,7 @@ const sections = [
   ],
   [
     "Your choices and requests",
-    "You can edit your profile and books, remove books and notes, change profile-sharing settings, and download your library as a CSV from Settings. Single-book links have the separate, persistent behaviour described above.",
+    "You can edit your profile and books, remove books and notes, and download your library as a CSV from Settings. Single-book links have the separate, persistent behaviour described above.",
     "BookLog emails you about book recommendations and new features only if you choose to receive them: by ticking the box when you sign up, saying yes when asked, or turning on the switch in Settings. We keep a record of each choice: what you chose, the exact words shown, where and when. You can turn these emails off in Settings or with the unsubscribe link in any of them. Account emails, such as sign-in links and password resets, are always sent.",
     "For access, correction or deletion requests, contact pakshiraj.ananthan@gmail.com using the email address linked to your account where possible. We may need to verify that the request is yours. There is no self-service account-deletion button in BookLog. Deleting a book is not the same as deleting your account or a shared snapshot.",
     "Contact pakshiraj.ananthan@gmail.com to ask about retention of account data, feedback, backups and technical records, or to request deletion. Removing something from your library does not establish when it is removed from backups or technical records."
