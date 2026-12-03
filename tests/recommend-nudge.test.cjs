@@ -16,7 +16,7 @@ test('both actions use the existing move and share flows; send adds to recommend
  assert.match(n,/moveBook\(book, "recommended"\)/)
  assert.match(n,/step === "ask" && !\(await addToRecommendations\(\)\)/)
  assert.match(n,/<BookShareControls book=\{book\} hideButton openKey=\{openKey\} \/>/)
- assert.match(n,/Add to recommendations/)
+ assert.match(n,/Recommend</)
  assert.match(n,/Send to a friend/)
  for(const e of ['nudge.shown','nudge.added','nudge.send','nudge.closed'])assert.ok(n.includes(e),e)
  for(const e of ['nudge.shown','nudge.added','nudge.send','nudge.closed'])assert.match(e,/^[a-z_]+\.[a-z_]+$/)
