@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs')
 const read=f=>fs.readFileSync(__dirname+'/../'+f,'utf8')
 
-test('the nudge is offered only after a saved 4 or 5 star rating on a finished book, once per book',()=>{
+test('the nudge is offered only after a saved 5 star rating on a finished book, once per book',()=>{
  const c=read('components/book-card.tsx'),n=read('components/recommend-nudge.tsx')
- assert.match(n,/NUDGE_MIN_RATING = 4/)
+ assert.match(n,/NUDGE_MIN_RATING = 5/)
  assert.match(n,/book\.status !== "completed"/)
  assert.match(n,/booklog\.heal:nudge:/)
  assert.match(c,/catch \{ setWriteError\("Rating was not saved\. Please try again\."\); return \}/)
@@ -13,7 +13,7 @@ test('the nudge is offered only after a saved 4 or 5 star rating on a finished b
 
 test('both actions use the existing move and share flows; send adds to recommendations first',()=>{
  const n=read('components/recommend-nudge.tsx')
- assert.match(n,/moveBook\(book, "recommended"\)/)
+ assert.match(n,/moveBook\(book, "recommended", \{ skipPrompt: true \}\)/)
  assert.match(n,/step === "ask" && !\(await addToRecommendations\(\)\)/)
  assert.match(n,/<BookShareControls book=\{book\} hideButton openKey=\{openKey\} \/>/)
  assert.match(n,/Add to my recommendations/)
