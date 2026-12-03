@@ -2,7 +2,7 @@
 import { readLibrary } from "@/lib/library-read"
 
 import type React from "react"
-import { createContext, useContext, useState, useEffect, useCallback } from "react"
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { validateBookDetails } from "@/lib/book-identity"
 import { lookupEnrichment, isUnknownAuthor, UNKNOWN_AUTHOR, type Enrichment } from "@/lib/book-enrichment"
@@ -12,6 +12,7 @@ import { createClientSupabaseClient } from "@/lib/supabase/client"
 
 import { RecommendationRatingDialog } from "@/components/recommendation-rating-dialog"
 import { FinishBookDialog } from "@/components/finish-book-dialog"
+import { offerNudge } from "@/components/recommend-nudge"
 import { StartBookDialog } from "@/components/start-book-dialog"
 import { isValidDate, toPrecision, type DatePrecision } from "@/lib/reading-dates"
 
@@ -34,7 +35,7 @@ type BookContextType = {
   createBook: (book: any, status: BookStatus, opts?: { skipStartPrompt?: boolean; skipPrompts?: boolean }) => Promise<BookSaveResult>
   editBook: (id: string, details: {title: string; author: string; cover?: string}) => Promise<BookSaveResult>
   saveDates: (bookId: string, dates: { startedAt?: string | null; startedPrecision?: DatePrecision; finishedAt?: string | null; finishedPrecision?: DatePrecision }) => Promise<void>
-  moveBook: (book: any, status: BookStatus) => Promise<"added" | "duplicate" | "moved">
+  moveBook: (book: any, status: BookStatus, opts?: { skipPrompt?: boolean }) => Promise<"added" | "duplicate" | "moved">
   books: Record<BookStatus, Book[]>
   addBook: (book: any, status: BookStatus) => Promise<'added' | 'duplicate' | 'moved'>
   removeBook: (id: string, status: BookStatus, rowId?: string) => Promise<void>
@@ -70,6 +71,7 @@ function AccountBookProvider({ children }: { children: React.ReactNode }) {
   const [reloadTick, setReloadTick] = useState(0)
   const reloadBooks = useCallback(() => setReloadTick(t => t + 1), [])
   const [ratingPrompt, setRatingPrompt] = useState<{ id: string; title: string; rating: number } | null>(null)
+  const finishedRating = useRef<number | null>(null)
   const [finishPrompt, setFinishPrompt] = useState<{ id: string; title: string; rating: number; finishedAt?: string; finishedPrecision?: DatePrecision; where: "Completed" | "Recommendations"; direct?: boolean } | null>(null)
   const [startPrompt, setStartPrompt] = useState<{ id: string; title: string; startedAt?: string; startedPrecision?: DatePrecision } | null>(null)
 
@@ -137,7 +139,7 @@ function AccountBookProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false }
   }, [userId, authLoading, reloadTick])
 
-  const addBook = useCallback(async (book: any, status: BookStatus) => {
+  const addBook = useCallback(async (book: any, status: BookStatus, opts?: { skipPrompt?: boolean }) => {
     if (!userId || loading || authLoading) throw new Error("Wait for your library to finish loading")
     const supabase = createClientSupabaseClient()
     const bookId = book.id || Math.random().toString(36).substring(2, 9)
@@ -192,7 +194,8 @@ function AccountBookProvider({ children }: { children: React.ReactNode }) {
           return next
         })
         // Every Recommended destination offers an optional finish date; entering Reading offers an optional start date.
-        if (status === "recommended" && existingStatus === "reading") setFinishPrompt({ id: existingBook!.id, title: existingBook!.title, rating: existingBook!.selfRating || 0, finishedAt: existingBook!.finishedAt, finishedPrecision: existingBook!.finishedPrecision, where: "Recommendations" })
+        if (opts?.skipPrompt) { /* the recommend strip asked for no extra pop-up */ }
+        else if (status === "recommended" && existingStatus === "reading") setFinishPrompt({ id: existingBook!.id, title: existingBook!.title, rating: existingBook!.selfRating || 0, finishedAt: existingBook!.finishedAt, finishedPrecision: existingBook!.finishedPrecision, where: "Recommendations" })
         else if (status === "recommended") setFinishPrompt({ id: existingBook!.id, title: existingBook!.title, rating: existingBook!.selfRating || 0, finishedAt: existingBook!.finishedAt, finishedPrecision: existingBook!.finishedPrecision, where: "Recommendations" })
         else if (status === "reading") setStartPrompt({ id: existingBook!.id, title: existingBook!.title, startedAt: existingBook!.startedAt, startedPrecision: existingBook!.startedPrecision })
         return "moved" as const
@@ -490,7 +493,13 @@ function AccountBookProvider({ children }: { children: React.ReactNode }) {
     <BookContext.Provider value={{ books, addBook, moveBook: addBook, createBook, editBook, saveDates, removeBook, getBooksByStatus, getBookCountByStatus, loading, loadError, reloadBooks, updateNote, updateRating, fillMissingDetails }}>
       {children}
       {ratingPrompt && <RecommendationRatingDialog key={ratingPrompt.id} book={ratingPrompt} onSave={(rating) => updateRating(ratingPrompt.id, rating)} onClose={() => setRatingPrompt(null)} />}
-      {finishPrompt && !ratingPrompt && <FinishBookDialog key={finishPrompt.id} book={finishPrompt} direct={finishPrompt.direct} onSave={(rating, date, precision) => saveFinish(finishPrompt.id, rating, date, finishPrompt.where, precision)} onClose={() => setFinishPrompt(null)} />}
+      {finishPrompt && !ratingPrompt && <FinishBookDialog key={finishPrompt.id} book={finishPrompt} direct={finishPrompt.direct} onSave={async (rating, date, precision) => { await saveFinish(finishPrompt.id, rating, date, finishPrompt.where, precision); finishedRating.current = rating }} onClose={() => {
+        // Marked Completed with 5 stars (saved here, or already on the book): its tile offers the recommend strip.
+        const finalRating = finishedRating.current ?? finishPrompt.rating
+        finishedRating.current = null
+        if (finalRating === 5 && finishPrompt.where === "Completed" && !finishPrompt.direct) offerNudge(finishPrompt.id)
+        setFinishPrompt(null)
+      }} />}
       {startPrompt && !ratingPrompt && !finishPrompt && <StartBookDialog key={startPrompt.id} book={startPrompt} onSave={(date, precision) => saveStart(startPrompt.id, date, precision)} onClose={() => setStartPrompt(null)} />}
     </BookContext.Provider>
   )
