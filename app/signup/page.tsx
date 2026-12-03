@@ -74,7 +74,7 @@ export default function SignupPage() {
         setError(signupErrorText(error))
       } else if (data.user && !data.session) {
         // Email confirmation is on: there is no session until the link in the email is opened.
-        setMessage(authReturnFromLocation() === "/books" ? "Check your email to confirm your account (look in spam or promotions too). The link signs you in and takes you straight to your library." : "Check your email to confirm your account (look in spam or promotions too). The link signs you in and returns you to BookLog to finish saving your book.")
+        setMessage(authReturnFromLocation() === "/books" ? "Check your email to confirm your account. The link signs you in and takes you straight to your library." : "Check your email to confirm your account. The link signs you in and returns you to BookLog to finish saving your book.")
       } else if (data.user) {
         setMessage("Account created successfully! Redirecting...")
 
