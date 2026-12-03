@@ -59,7 +59,7 @@ export function RecommendNudge({ book }: { book: Book }) {
         <div onClick={(e) => e.stopPropagation()} role="group" className="mt-2 flex flex-wrap items-center gap-2"
           style={{ background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", borderRadius: 8, padding: "6px 8px" }}>
           {step === "ask" ? (
-            <button type="button" disabled={busy} onClick={() => void add()} style={{ ...button, background: "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", border: 0 }}>Add to recommendations</button>
+            <button type="button" disabled={busy} onClick={() => void add()} style={{ ...button, background: "var(--bl-fff)", color: "var(--bl-7a5530)", border: "0.5px solid var(--bl-e0c9a8)" }}>Add to recommendations</button>
           ) : (
             <span style={{ fontSize: 12, color: "var(--bl-7a5530)", fontFamily: "'DM Sans', sans-serif" }}>Added</span>
           )}
