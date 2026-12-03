@@ -10,10 +10,13 @@ test('Share popup is simplified: no saved-choice note, no preview card, one priv
   assert.ok(!read('app/books/page.tsx').includes('savedChoice'))
 })
 
-test('old profile link On Hold note lives in Settings, only for full-library public profiles', () => {
+test('Settings has no public-profile sharing controls: no toggle, no share mode, no profile writes', () => {
   const s = read('app/settings/page.tsx')
-  assert.ok(s.includes('sharingOn && shareMode === "full_library" && ('))
-  assert.ok(s.includes('Your profile link also shows On Hold books.'))
+  assert.ok(!s.includes('Allow sharing'))
+  assert.ok(!s.includes('sharingOn'))
+  assert.ok(!s.includes('shareMode'))
+  assert.ok(!s.includes('profile_visibility'))
+  assert.ok(!s.includes('share_mode'))
 })
 
 test('Settings Sign out waits for sign-out, then goes to login; cached user is cleared', () => {
