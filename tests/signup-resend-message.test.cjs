@@ -21,3 +21,11 @@ test('the signup page uses it and the confirmation message mentions spam',()=>{
  assert.equal((s.match(/look in spam or promotions too/g)||[]).length,2)
  assert.match(s,/takes you straight to your library/)
 })
+
+
+test('login shows a polite message for an unconfirmed email and keeps other errors',()=>{
+ const s=fs.readFileSync(__dirname+'/../app/login/page.tsx','utf8')
+ assert.match(s,/email_not_confirmed/)
+ assert.match(s,/Please check your inbox and your spam folder, and click the link in our email to confirm your account\. Then log in again\./)
+ assert.match(s,/`Login error: \$\{error\.message\}`/)
+})
