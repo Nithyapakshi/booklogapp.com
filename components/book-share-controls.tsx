@@ -1,5 +1,5 @@
 "use client"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { DisplayNameField } from "@/components/display-name-field"
 import { createClientSupabaseClient } from "@/lib/supabase/client"
 import { codedSharePath } from "@/lib/public-share-path"
@@ -11,7 +11,7 @@ import { track } from "@/lib/usage"
 type ShareBook = { id: string; title: string; author: string; cover?: string }
 type Ready = { key: string; url: string; name: string }
 
-export function BookShareControls({book}:{book:ShareBook}) {
+export function BookShareControls({book,hideButton,openKey}:{book:ShareBook;hideButton?:boolean;openKey?:number}) {
   const saved=useRef<Ready|null>(null),pending=useRef<{key:string;promise:Promise<Ready>}|null>(null)
   const [open,setOpen]=useState(false),[ready,setReady]=useState<Ready|null>(null),[error,setError]=useState(""),[copied,setCopied]=useState(false)
   const key=JSON.stringify([book.id,book.title,book.author,book.cover])
@@ -44,9 +44,11 @@ export function BookShareControls({book}:{book:ShareBook}) {
     try{await navigator.clipboard.writeText(ready.url);setCopied(true);setError("");track("share.book_copied")}
     catch{setError("Could not copy the link. Please try again.")}
   }
+  // The recommend nudge opens this popup from outside; the button is then not shown.
+  useEffect(()=>{if(openKey)openShare()},[openKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const actionStyle={flex:1,height:46,borderRadius:10,fontSize:15,fontWeight:600,display:"inline-flex",alignItems:"center",justifyContent:"center",textDecoration:"none"} as const
   return <>
-    <div className="book-share-header"><div className="-mt-2 flex min-h-11 items-center justify-end pr-11"><ShareButton onClick={openShare}/></div></div>
+    {!hideButton&&<div className="book-share-header"><div className="-mt-2 flex min-h-11 items-center justify-end pr-11"><ShareButton onClick={openShare}/></div></div>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[90dvh] w-[calc(100vw-24px)] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-lg p-5 sm:max-w-[440px] sm:p-6" style={{background:"var(--bl-faf7f2)",color:"var(--bl-1a1208)"}}>
         <DialogHeader><DialogTitle className="font-serif text-2xl font-normal">Share this book</DialogTitle><DialogDescription className="sr-only">Send a link to this book on WhatsApp or copy it.</DialogDescription></DialogHeader>
