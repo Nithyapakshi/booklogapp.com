@@ -52,17 +52,17 @@ export function RecommendNudge({ book }: { book: Book }) {
   }
   function close() { track("nudge.closed", { step }, book.id); setStep("closed") }
 
-  const button = { fontSize: 12, fontWeight: 600, padding: "6px 10px", borderRadius: 14, whiteSpace: "nowrap", width: "100%", cursor: busy ? "default" : "pointer", fontFamily: "'DM Sans', sans-serif" } as const
+  const button = { fontSize: 12, fontWeight: 600, padding: "6px 6px", borderRadius: 14, width: "100%", minHeight: 34, lineHeight: 1.2, textAlign: "center", overflowWrap: "anywhere", cursor: busy ? "default" : "pointer", fontFamily: "'DM Sans', sans-serif" } as const
   const filled = { background: "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", border: 0 } as const
   return (
     <>
       {(step === "ask" || step === "added") && (
         <div onClick={(e) => e.stopPropagation()} role="group" className="mt-2 relative flex flex-col gap-2"
-          style={{ background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", borderRadius: 8, padding: "8px 28px 8px 8px" }}>
+          style={{ background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", borderRadius: 8, padding: step === "ask" ? "24px 8px 8px" : "8px" }}>
           {step === "ask" ? (
             <button type="button" disabled={busy} onClick={() => void add()} style={{ ...button, ...filled }}>Add to my recommendations</button>
           ) : (
-            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--bl-7a5530)", fontFamily: "'DM Sans', sans-serif" }}>Added to your recommendations</span>
+            <span style={{ paddingRight: 18, fontSize: 12, fontWeight: 600, color: "var(--bl-7a5530)", fontFamily: "'DM Sans', sans-serif" }}>Added to your recommendations</span>
           )}
           <button type="button" disabled={busy} onClick={() => void send()} style={{ ...button, ...filled }}>Share with a friend</button>
           <button type="button" aria-label="Close" onClick={close} className="absolute" style={{ top: 6, right: 6, border: 0, background: "transparent", color: "var(--bl-8a7560)", cursor: "pointer", padding: 2 }}><X size={14} /></button>
