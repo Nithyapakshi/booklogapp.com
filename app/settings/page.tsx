@@ -18,8 +18,6 @@ export default function SettingsPage() {
   const [signedInAs, setSignedInAs] = useState("")
   const [displayName, setDisplayName] = useState("")
   const [username, setUsername]       = useState("")
-  const [sharingOn, setSharingOn]     = useState(false)
-  const [shareMode, setShareMode]     = useState<"recommendations" | "full_library">("recommendations")
   const [saving, setSaving]           = useState(false)
   const [saved, setSaved]             = useState(false)
   const [usernameError, setUsernameError] = useState("")
@@ -68,7 +66,7 @@ export default function SettingsPage() {
       const supabase = createClientSupabaseClient()
       const { data } = await supabase
         .from("profiles")
-        .select("name, username, profile_visibility, share_mode")
+        .select("name, username")
         .eq("user_id", user.id)
         .single()
       if (data) {
@@ -80,8 +78,6 @@ export default function SettingsPage() {
         }
         setUsername(data.username || "")
         setSignedInAs(data.name || data.username || "")
-        setSharingOn(data.profile_visibility === "public")
-        setShareMode(data.share_mode === "full_library" ? "full_library" : "recommendations")
       }
     }
     fetchProfile()
@@ -99,8 +95,6 @@ export default function SettingsPage() {
     await supabase.from("profiles").update({
       name:               displayName,
       username:           username,
-      profile_visibility: sharingOn ? "public" : "private",
-      share_mode:         shareMode,
     }).eq("user_id", user.id)
     setSaving(false)
     setSaved(true)
@@ -203,9 +197,7 @@ export default function SettingsPage() {
                 placeholder="e.g. pakshiraj"
                 style={{ width: "100%", boxSizing: "border-box", padding: "8px 12px", border: `0.5px solid ${usernameError ? "var(--bl-c0392b)" : "var(--bl-e0d5c4)"}`, borderRadius: "6px", fontSize: "13px", color: "var(--bl-1a1208)", background: "var(--bl-faf7f2)", fontFamily: "'DM Sans', sans-serif" }}
               />
-              {usernameError
-                ? <p style={{ fontSize: "11px", color: "var(--bl-c0392b)", marginTop: "4px" }}>{usernameError}</p>
-                : <p style={{ fontSize: "11px", color: "var(--bl-a8927a)", marginTop: "4px" }}>booklogapp.com/u/{username || "yourname"} — your shareable link</p>}
+              {usernameError && <p style={{ fontSize: "11px", color: "var(--bl-c0392b)", marginTop: "4px" }}>{usernameError}</p>}
             </div>
             <div>
               <label style={{ display: "block", fontSize: "12px", color: "var(--bl-6b5c42)", fontWeight: "600", marginBottom: "5px" }}>Email</label>
@@ -215,54 +207,6 @@ export default function SettingsPage() {
                 style={{ width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "6px", fontSize: "13px", color: "var(--bl-a8927a)", background: "var(--bl-f3ede3)", fontFamily: "'DM Sans', sans-serif", cursor: "not-allowed" }}
               />
             </div>
-          </div>
-        </div>
-
-        {/* Sharing section */}
-        <div style={{ marginBottom: "20px" }}>
-          <div style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--bl-a8927a)", fontWeight: "600", marginBottom: "8px" }}>Sharing</div>
-          <div style={{ background: "var(--bl-fff)", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "10px", padding: "20px 24px" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: "16px", borderBottom: "0.5px solid var(--bl-f0e8da)" }}>
-              <div>
-                <div style={{ fontSize: "13px", color: "var(--bl-1a1208)", fontWeight: "600" }}>Allow sharing</div>
-                <div style={{ fontSize: "12px", color: "var(--bl-8a7560)", marginTop: "2px" }}>Anyone with your link can view your books</div>
-              </div>
-              <button
-                onClick={() => setSharingOn(!sharingOn)}
-                style={{ width: "36px", height: "20px", borderRadius: "10px", background: sharingOn ? "var(--bl-c17f3e)" : "var(--bl-e0d5c4)", border: "none", cursor: "pointer", position: "relative", flexShrink: 0, transition: "background 0.2s" }}
-              >
-                <div style={{ width: "16px", height: "16px", borderRadius: "50%", background: "var(--bl-fff)", position: "absolute", top: "2px", left: sharingOn ? "18px" : "2px", transition: "left 0.2s" }} />
-              </button>
-            </div>
-            <div style={{ marginTop: "12px" }}>
-              <div style={{ fontSize: "12px", color: "var(--bl-6b5c42)", fontWeight: "600", marginBottom: "8px" }}>What to share</div>
-              {[
-                { value: "recommendations", label: "My recommendations only", desc: "Visitors see only books you've marked as recommendations" },
-                { value: "full_library",    label: "Full library",            desc: "Visitors see all your books across every status" },
-              ].map(opt => (
-                <div
-                  key={opt.value}
-                  onClick={() => setShareMode(opt.value as "recommendations" | "full_library")}
-                  style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "8px", cursor: "pointer" }}
-                >
-                  <div style={{ width: "15px", height: "15px", borderRadius: "50%", border: "1.5px solid var(--bl-c17f3e)", marginTop: "2px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: shareMode === opt.value ? "var(--bl-c17f3e)" : "transparent" }}>
-                    {shareMode === opt.value && <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: "var(--bl-fff)" }} />}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: "12px", color: "var(--bl-1a1208)", fontWeight: "600" }}>{opt.label}</div>
-                    <div style={{ fontSize: "11px", color: "var(--bl-8a7560)", marginTop: "1px" }}>{opt.desc}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {sharingOn && shareMode === "full_library" && (
-              <p style={{ fontSize: "11px", color: "var(--bl-8a7560)", margin: "4px 0 0", lineHeight: 1.45 }}>Your profile link also shows On Hold books. Links made with the Share button never include On Hold.</p>
-            )}
-            {username && (
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "12px", background: "var(--bl-f3ede3)", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "6px", padding: "8px 12px" }}>
-                <span style={{ fontSize: "12px", color: "var(--bl-6b5c42)", flex: 1 }}>booklogapp.com/u/{username}</span>
-              </div>
-            )}
           </div>
         </div>
 
