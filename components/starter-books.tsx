@@ -52,7 +52,7 @@ function exactStarterMatch(results: BookSearchResult[], title: string, author: s
   return results.find((r) => cleanTitle(r.title).split(":")[0].trim() === t && authorOk(r))
 }
 
-export function StarterBooksLine() {
+export function StarterBooksLine({ onAdded }: { onAdded?: (status: string, bookId: string) => void } = {}) {
   const { createBook, books, loading, loadError } = useBooks()
   const { toast } = useToast()
   const [book, setBook] = useState<BookSearchResult | null>(null)
@@ -124,6 +124,8 @@ export function StarterBooksLine() {
         toast({ title: `Added to ${addedLabels[status] ?? "your shelf"}`, type: "success" })
       }
       setBook(null)
+      // After a successful add only: open the shelf the book went to (Adam's point 4, starter path).
+      if (result.outcome !== "duplicate" && result.books[0]) onAdded?.(status, result.books[0].id)
     } catch {
       setDialogError("The book was not saved. Please try again.")
     } finally {
