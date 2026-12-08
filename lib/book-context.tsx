@@ -191,9 +191,10 @@ function AccountBookProvider({ children }: { children: React.ReactNode }) {
           }
           return next
         })
-        // Every Recommended destination offers an optional finish date; entering Reading offers an optional start date.
+        // Recommending from Reading offers an optional finish date. From another shelf it is offered only when the book
+        // has no finish date yet: a finished book keeps the date the reader set, with no second prompt.
         if (status === "recommended" && existingStatus === "reading") setFinishPrompt({ id: existingBook!.id, title: existingBook!.title, rating: existingBook!.selfRating || 0, finishedAt: existingBook!.finishedAt, finishedPrecision: existingBook!.finishedPrecision, where: "Recommendations" })
-        else if (status === "recommended") setFinishPrompt({ id: existingBook!.id, title: existingBook!.title, rating: existingBook!.selfRating || 0, finishedAt: existingBook!.finishedAt, finishedPrecision: existingBook!.finishedPrecision, where: "Recommendations" })
+        else if (status === "recommended" && !isValidDate(existingBook!.finishedAt)) setFinishPrompt({ id: existingBook!.id, title: existingBook!.title, rating: existingBook!.selfRating || 0, finishedAt: existingBook!.finishedAt, finishedPrecision: existingBook!.finishedPrecision, where: "Recommendations" })
         else if (status === "reading") setStartPrompt({ id: existingBook!.id, title: existingBook!.title, startedAt: existingBook!.startedAt, startedPrecision: existingBook!.startedPrecision })
         return "moved" as const
       }

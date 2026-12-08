@@ -39,7 +39,9 @@ export default function BookCard({ book, removeBook }: BookCardProps) {
   const [rating, setRating] = useState<number>(book.selfRating || 0)
   useEffect(() => { setRating(book.selfRating || 0) }, [book.selfRating])
 
-  const { moveBook: moveStoredBook, updateRating } = useBooks()
+  const { moveBook: moveStoredBook, updateRating, books: shelves } = useBooks()
+  // A finished book that is also recommended lives on both shelves; mark it so it reads as one book in two places.
+  const alsoRecommended = isAlsoRecommended(book, shelves)
   const amazonUrl = useAmazonUrl(book.title, book.author)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -173,6 +175,7 @@ export default function BookCard({ book, removeBook }: BookCardProps) {
                 </span>
               )}
           <ProgressLine book={book} />
+          {alsoRecommended && <RecommendedMark />}
           {(book.status === "queued" || book.status === "recommended") && (
             <a
               href={amazonUrl}
@@ -250,9 +253,9 @@ export default function BookCard({ book, removeBook }: BookCardProps) {
               Move to Completed
             </div>
           )}
-          {book.status !== "recommended" && (
+          {book.status !== "recommended" && !alsoRecommended && (
             <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("recommended")}>
-              &#9733; Move to Recommendations
+              &#9733; Recommend
             </div>
           )}
           {book.status !== "onHold" && (
@@ -275,4 +278,13 @@ export default function BookCard({ book, removeBook }: BookCardProps) {
       <ConfirmRemoveBook open={confirmRemove} title={book.title} status={book.status} from="grid_card" onCancel={() => setConfirmRemove(false)} onConfirm={() => void confirmedRemove()} />
     </>
   )
+}
+
+// True for a Completed copy whose book is also on My Recommendations.
+export function isAlsoRecommended(book: { id: string; status?: string }, shelves: { recommended?: { id: string }[] }): boolean {
+  return book.status === "completed" && !!shelves.recommended?.some(b => b.id === book.id)
+}
+
+export function RecommendedMark() {
+  return <span style={{ display: "block", fontSize: "11px", color: "var(--bl-8a5a1e)", marginTop: "5px", fontFamily: "'DM Sans', sans-serif" }}>&#9733; Recommended</span>
 }

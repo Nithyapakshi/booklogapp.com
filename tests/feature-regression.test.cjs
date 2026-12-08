@@ -27,12 +27,24 @@ test('duplicate recommendation does not prompt',async()=>{const b={id:'stored',t
 test('ordinary move does not prompt for recommendation rating',async()=>{const h=harness();await h.value.addBook({id:'stored',title:'Book',author:'Author'},'queued');assert.equal(h.prompts.length,0);});
 test('rating updates every membership copy for owner',async()=>{const b={id:'stored',title:'Book',author:'Author'};const h=harness(null,[{id:'stored'}],{reading:[],queued:[],completed:[b],recommended:[b],onHold:[]});await h.value.updateRating('stored',5);assert.equal(h.state().completed[0].selfRating,5);assert.equal(h.state().recommended[0].selfRating,5);assert.ok(h.calls.some(x=>x[0]==='eq'&&x[1]==='user_id'&&x[2]==='owner'));});
 
-test('every existing shelf moved to Recommended prompts finish and keeps saved date precision',async()=>{
+// Adam's feedback (1 Dec 2026): from Reading the finish prompt still appears; a book that already has a finish date
+// is recommended with no second date prompt, and its saved date and precision are kept.
+test('moving to Recommended prompts from Reading, not again when a finish date exists, and keeps saved date precision',async()=>{
  for(const status of ['reading','queued','completed','onHold'])for(const precision of ['day','month']){
   const book={id:'stored',title:'Book',author:'Author',status,selfRating:4,finishedAt:precision==='day'?'2026-02-14':'2026-02-01',finishedPrecision:precision};
   const state={reading:[],queued:[],completed:[],recommended:[],onHold:[]};state[status]=[book];
   const h=harness(null,[{id:'stored',status:'completed',row_id:'c',finished_at:book.finishedAt,finished_precision:precision},{id:'stored',status:'recommended',row_id:'r',finished_at:book.finishedAt,finished_precision:precision}],state);
-  await h.value.addBook(book,'recommended');assert.equal(h.prompts.length,1);assert.equal(h.prompts[0].where,'Recommendations');assert.equal(h.prompts[0].finishedAt,book.finishedAt);assert.equal(h.prompts[0].finishedPrecision,precision);assert.equal(h.state().completed[0].finishedAt,book.finishedAt);
+  await h.value.addBook(book,'recommended');
+  if(status==='reading'){assert.equal(h.prompts.length,1);assert.equal(h.prompts[0].where,'Recommendations');assert.equal(h.prompts[0].finishedAt,book.finishedAt);assert.equal(h.prompts[0].finishedPrecision,precision)}
+  else assert.equal(h.prompts.length,0,`${status}/${precision}: no second date prompt`);
+  assert.equal(h.state().completed[0].finishedAt,book.finishedAt);assert.equal(h.state().completed[0].finishedPrecision,precision);assert.equal(h.state().recommended[0].finishedPrecision,precision);
+ }
+ // No finish date yet (for example Want to Read straight to Recommendations): the optional prompt still appears.
+ for(const status of ['queued','onHold']){
+  const book={id:'stored',title:'Book',author:'Author',status,selfRating:4};
+  const state={reading:[],queued:[],completed:[],recommended:[],onHold:[]};state[status]=[book];
+  const h=harness(null,[{id:'stored',status:'completed',row_id:'c'},{id:'stored',status:'recommended',row_id:'r'}],state);
+  await h.value.addBook(book,'recommended');assert.equal(h.prompts.length,1);assert.equal(h.prompts[0].where,'Recommendations');
  }
 });
 test('new recommended add prompts for both rating and finish date',async()=>{
