@@ -2,13 +2,13 @@
 
 Synced from the canonical [BookLog roadmap](https://docs.google.com/document/d/1zfv9pcx0q24nD5AR_fSGH3q-RNXN3l3sNcoXgZyyPfo/edit).
 
-Last synced: 1 December 2026 (comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
+Last synced: 8 December 2026 (Adam's feedback points 1 to 5 live, #115 and #116; date-precision migration applied; one-row data fix pending; previous sync 1 Dec: comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
 
 BookLog
 
 User Stories & Product Roadmap
 
-booklogapp.com  ·  Last updated: 1 December 2026
+booklogapp.com  ·  Last updated: 8 December 2026
 
 ## Part 1 — Live Features
 
@@ -30,7 +30,7 @@ booklogapp.com  ·  Last updated: 1 December 2026
 | Feature | Description | Status | Notes |
 | --- | --- | --- | --- |
 | Search for books | Search by title or author via Google Books API; shows cover, title, author, summary | ✅  DONE | Retry once, then Open Library fallback; short outage circuit breaker. Mobile search and manual entry available. |
-| Add books to collection | Add from search results to any reading status with one click | ✅  DONE |  |
+| Add books to collection | Add from search results to any reading status with one click. Live 8 Dec (#115): after adding, the book opens on its shelf, highlighted, with the toast naming the shelf | ✅  DONE |  |
 | In your library badge | Search results show 'In your library · [Status]' if book already exists; opens in view mode | ✅  DONE |  |
 | Duplicate guard toast | Warn if a book already exists in the library | ✅  DONE | Inline message and View existing book. |
 | Manually add a book | Add books not in Google Books by typing details manually | ✅  DONE | Title, optional author, status including Recommended; rating prompt and blank-only enrichment. |
@@ -42,15 +42,15 @@ booklogapp.com  ·  Last updated: 1 December 2026
 
 | Feature | Description | Status | Notes |
 | --- | --- | --- | --- |
-| 5-status library | Reading, Queued, Completed, My Recommendations, On Hold | ✅  DONE |  |
+| 5-status library | Reading, Want to Read, Completed, Recommendations, On Hold. Live 8 Dec (#115): shelf names renamed from Queued and My Recommendations wherever readers see them; stored statuses unchanged; sidebar and phone tab names unchanged | ✅  DONE |  |
 | Move books between statuses | Three-dot menu to change status on any book | ✅  DONE |  |
-| Completed + Recommendations overlap | Books can exist in both Completed and My Recommendations simultaneously | ✅  DONE |  |
+| Completed + Recommendations overlap | Books can exist in both Completed and Recommendations simultaneously. Live 8 Dec (#116): menu item reads Recommend; Completed cards already on Recommendations show ★ Recommended and hide that item | ✅  DONE |  |
 | Delete books | Remove any book using the trash icon | ✅  DONE | 27 Nov (#104): asks "Remove this book?" first. On Recommendations, Remove only takes the book off that list. |
 | Genre tags + filtering | Tag books with genres; filter library by genre pill | ✅  DONE | Genre filtering live; broader reader-defined tags remain a requirement. |
 | Star ratings | Rate completed/recommended books 1–5 stars; persists across status changes | ✅  DONE |  |
 | Personal notes | Write notes against any book in your library | ✅  DONE | Typed notes live; dictation belongs to planned voice commands. |
 | Pagination | Large libraries paginated on My Books and public profile | ✅  DONE |  |
-| Track reading dates | Record start and finish dates per book | ✅  DONE | Month/year with optional exact day for start/finish; editable dates on Reading books; finish plus rating on Completed/Recommended adds and moves. |
+| Track reading dates | Record start and finish dates per book | ✅  DONE | Month/year with optional exact day for start/finish; editable dates on Reading books; finish plus rating on Completed/Recommended adds and moves. Live 8 Dec (#116): moving a book already in Completed to Recommendations keeps its month-only dates and does not ask for the finish date again (migration 20261201_membership_keeps_precision applied to production 8 Dec). One existing copy saved with a made-up day: one-row fix approved 8 Dec, confirmation pending. |
 | Edit book details | Edit title, author, or cover image of any book | 🟡  PARTIAL | Title, author and dates editable. Blank cover/description enrichment is live; manual cover upload not built. |
 | Star / favourite a book | Mark all-time favourites with a star for quick reference | 🔲  NOT STARTED | Not built; Recommendations star is not a favourite. |
 | Sort books | Sort by date added, title, author, or rating | 🔲  NOT STARTED | Parked by the owner. No sort control in the app. |
@@ -81,7 +81,7 @@ booklogapp.com  ·  Last updated: 1 December 2026
 
 | Feature | Description | Status | Notes |
 | --- | --- | --- | --- |
-| AI recommendations | Claude AI analyses reading history and surfaces personalised book suggestions | ✅  DONE | Personal author/genre and free editorial same-spirit rows; Ask AI subject/taste matching; verified English covers; no padding. Rated rows require 5 eligible books; at most 3 personal rows. |
+| AI recommendations | Claude AI analyses reading history and surfaces personalised book suggestions | ✅  DONE | Personal author/genre and free editorial same-spirit rows; Ask AI subject/taste matching; verified English covers; no padding. Rated rows require 5 eligible books; at most 3 personal rows. Live 8 Dec (#115): Ask AI shows the expected wait (8 books, usually 10 to 20 seconds), a still-working line after 20 seconds, and never leaves the reader without a response. |
 | Add AI recs to collection | Add a recommended book to any status with one click | ✅  DONE |  |
 | In your library badge on Discover | Discover tab shows status badge if book already in library | ✅  DONE |  |
 | Trending books | Curated list of popular books other BookLog users are reading | LICENSING HOLD | NYT Fiction / Non-Fiction design accepted. No implementation or API access until licensing is cleared. |
@@ -126,7 +126,7 @@ booklogapp.com  ·  Last updated: 1 December 2026
 
 | Feature | Description | Status | Notes |
 | --- | --- | --- | --- |
-| Reading statistics dashboard | Total books read, avg per month, favourite genres, most productive months | ✅  DONE | Live 4 Nov (#79): Stats tab in the sidebar and as the fifth phone tab; read-only. All-time books finished, top genre (only when one clearly leads), average rating with rated and not-yet-rated counts, authors read, top genres, and authors you returned to (else top-rated books). Under 5 finished books: starter card with Goodreads import. Opens from /books?section=stats. Release 2 (#82): "Authors you returned to" needs 2+ repeat authors, else your five-star books, 4 a day in rotation when there are more than 4. |
+| Reading statistics dashboard | Total books read, avg per month, favourite genres, most productive months | ✅  DONE | Live 4 Nov (#79): Stats tab in the sidebar and as the fifth phone tab; read-only. All-time books finished, top genre (only when one clearly leads), average rating with rated and not-yet-rated counts, authors read, top genres, and authors you returned to (else top-rated books). Under 5 finished books: starter card with Goodreads import. Opens from /books?section=stats. Release 2 (#82): "Authors you returned to" needs 2+ repeat authors, else your five-star books, 4 a day in rotation when there are more than 4. Live 8 Dec (#115): from the first finished book, the starter view shows finished this year, books finished, average rating and month bars; top genres and authors appear from 5 finished books. |
 | Monthly / yearly reading summary | Visual summary of books read by month and year | ✅  DONE | Live 4 Nov (#82): month and year charts with a [year] / All time switch, shown once a reader has 5+ finished books with dates (replaces the dates card); counts finish dates only, never date added. Fill in the gaps (inside Stats) lists finished books missing a finish date or a rating and fills only those blanks, using the existing save code. |
 | Reading streaks | Optional reading-day log, separate from next-read choice | MOCKUP ONLY | No inferred history, required pages/timer/journal or lost-streak warning. No build approved. |
 | Annual reading goal | Set a target number of books for the year and track progress | 🔜  PLANNED | Reopened 28 Nov, replacing the Year in Books share card: only 9 accounts had a book finished in 2026 (5 with 3 or more), so most cards would be thin. Version 1: set a yearly target, progress bar and on-track line; the reminder folds into the weekly reading reminder; no daily tracking or goal-pace warnings. Mockup 30 Nov, review 1 Dec, build 7 Dec, test 9 Dec, release decision 10 Dec. |
