@@ -10,6 +10,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { createClientSupabaseClient } from "@/lib/supabase/client"
 import { GoogleSignInButton } from "@/components/google-sign-in-button"
 import { CONSENT_LEAD, CONSENT_REST, signupConsentMetadata } from "@/lib/marketing-consent"
+import { signupErrorText } from "@/lib/signup-error.mjs"
 import { readStoredSource, signupSourceMetadata } from "@/lib/signup-source"
 
 function BookLogLogo({ size = 22 }: { size?: number }) {
@@ -70,7 +71,7 @@ export default function SignupPage() {
       const { data, error } = await signUp(email, password, { first_name: firstName, last_name: lastName, ...signupConsentMetadata(marketingOptIn), ...signupSourceMetadata(readStoredSource()) })
 
       if (error) {
-        setError(error.message)
+        setError(signupErrorText(error))
       } else if (data.user && !data.session) {
         // Email confirmation is on: there is no session until the link in the email is opened.
         setMessage(authReturnFromLocation() === "/books" ? "Check your email to confirm your account. The link signs you in and takes you straight to your library." : "Check your email to confirm your account. The link signs you in and returns you to BookLog to finish saving your book.")

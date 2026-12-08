@@ -20,11 +20,29 @@ test('book club links carry the agreed tags',async()=>{
  for(const c of ['bookends','downtown','elf','bookcellar'])assert.equal(m['/go/'+c],`/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=${c}`)
 })
 
+test('A Few Good Pages (Dubai) carries the agreed tags',async()=>{
+ const {shortLinkRedirects}=await import('../lib/short-links.mjs')
+ const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
+ assert.equal(m['/go/afewgoodpages'],'/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=afewgoodpages')
+})
+
+test('book clubs beyond Dubai carry the agreed tags',async()=>{
+ const {shortLinkRedirects}=await import('../lib/short-links.mjs')
+ const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
+ for(const c of ["london2030", "sciphil", "londonsilent", "bookswapbrunch", "bristolbookgang", "londonseasonal", "sbcnyc", "hmmmbooks", "novelsofny", "millennialish", "sfnotquite", "chicagosbc", "bigideas", "booksandus", "westernclassics", "sydneyyoung", "bookcorner", "weekendbookclub", "byobblr", "friction"])assert.equal(m['/go/'+c],`/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=${c}`)
+})
+
 test('personal network links carry the agreed tags',async()=>{
  const {shortLinkRedirects}=await import('../lib/short-links.mjs')
  const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
  assert.equal(m['/go/linkedin'],'/home?utm_source=linkedin&utm_medium=social&utm_campaign=dec1_post')
  assert.equal(m['/go/whatsapp'],'/home?utm_source=whatsapp&utm_medium=social&utm_campaign=dec1_post')
+})
+
+test('the r/indiehackers post link carries the agreed tags',async()=>{
+ const {shortLinkRedirects}=await import('../lib/short-links.mjs')
+ const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
+ assert.equal(m['/go/indiehackers'],'/home?utm_source=indiehackers&utm_medium=indiehackers&utm_campaign=ih_post1')
 })
 
 test('a bad tag is refused at build time',async()=>{

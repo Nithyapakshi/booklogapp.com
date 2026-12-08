@@ -57,7 +57,15 @@ export default function LoginPage() {
       })
 
       if (error) {
-        setError(`Login error: ${error.message}`)
+        const code = (error as { code?: string }).code
+        setError(
+          code === "email_not_confirmed" || /email not confirmed/i.test(error.message)
+            ? "Please check your inbox and spam, and click the link to confirm your email."
+            : (typeof (error as { status?: number }).status === "number" && (error as { status?: number }).status! >= 500) ||
+                /timed out|failed to fetch|network/i.test(error.message)
+              ? "The connection to the server timed out. Please try again."
+              : `Login error: ${error.message}`,
+        )
         setIsLoading(false)
         return
       }
@@ -68,7 +76,11 @@ export default function LoginPage() {
         window.location.href = redirectPath
       }
     } catch (err) {
-      setError(`Unexpected error: ${err instanceof Error ? err.message : String(err)}`)
+      setError(
+        /timed out|failed to fetch|network/i.test(err instanceof Error ? err.message : String(err))
+          ? "The connection to the server timed out. Please try again."
+          : `Unexpected error: ${err instanceof Error ? err.message : String(err)}`,
+      )
       setIsLoading(false)
     }
   }

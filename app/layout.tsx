@@ -5,6 +5,7 @@ import { AuthProvider } from "@/components/auth/auth-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { BookProvider } from "@/lib/book-context"
 import { SourceCapture } from "@/components/source-capture"
+import { WebAnalytics } from "@/components/web-analytics"
 
 export const metadata: Metadata = {
   title: "BookLog - Track Your Reading Journey",
@@ -38,6 +39,7 @@ export default function RootLayout({
           <BookProvider>{children}</BookProvider>
         </AuthProvider>
         </ThemeProvider>
+        <WebAnalytics />
       </body>
     </html>
   )

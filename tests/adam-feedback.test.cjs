@@ -87,3 +87,11 @@ test("both add dropdowns list shelves in the same order, and the home page uses 
   assert.equal(home.includes('"QUEUED"'), false)
   assert.ok(home.includes('"WANT TO READ"'))
 })
+
+test("starter books open the shelf the book went to, after a successful add only", () => {
+  const s = read("components/starter-books.tsx")
+  assert.match(s, /if \(result\.outcome !== "duplicate" && result\.books\[0\]\) onAdded\?\.\(status, result\.books\[0\]\.id\)/)
+  const handler = s.slice(s.indexOf("const result = await createBook(book, status"), s.indexOf("} catch {", s.indexOf("const result = await createBook(book, status")))
+  assert.match(handler, /setBook\(null\)\s*\n\s*\/\/[^\n]*\n\s*if \(result\.outcome !== "duplicate"/, "runs after the dialog closes, inside the try block")
+  assert.match(read("app/books/page.tsx"), /<StarterBooksLine onAdded=\{openAddedBook\} \/>/)
+})

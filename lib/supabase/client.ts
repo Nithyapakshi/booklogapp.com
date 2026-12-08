@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import { fetchWithRetry } from "./retry-fetch"
 
 // Create a singleton for client-side usage
 let clientSupabaseInstance: SupabaseClient | null = null
@@ -23,6 +24,7 @@ export const createClientSupabaseClient = (): SupabaseClient => {
       autoRefreshToken: true,
       detectSessionInUrl: true,
     },
+    global: { fetch: fetchWithRetry },
   })
 
   return clientSupabaseInstance
