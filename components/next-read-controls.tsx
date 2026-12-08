@@ -10,7 +10,7 @@ import { ConfirmRemoveBook } from "@/components/confirm-remove-book"
 const quiet = {color:"var(--bl-c17f3e)",textDecoration:"underline",textUnderlineOffset:3,minHeight:44}
 export function NextReadHeader({choosing,hasChoice,upNextBelow,disabled,onChoose,onCancel}:{choosing:boolean;hasChoice:boolean;upNextBelow?:boolean;disabled:boolean;onChoose:()=>void;onCancel:()=>void}) {
   return <div className="flex items-center justify-between gap-3 mt-5 border-t border-border pt-3">
-    <h2 className="text-sm font-semibold text-muted-foreground">{choosing?"Choose next read":hasChoice&&!upNextBelow?"Other queued books":"Queued books"}</h2>
+    <h2 className="text-sm font-semibold text-muted-foreground">{choosing?"Choose next read":hasChoice&&!upNextBelow?"Other books in Want to Read":"Want to Read"}</h2>
     {choosing?<button type="button" style={quiet} onClick={onCancel}>Cancel</button>:!hasChoice&&<button type="button" style={quiet} disabled={disabled} onClick={onChoose}>Choose next read</button>}
   </div>
 }

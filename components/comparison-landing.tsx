@@ -54,7 +54,7 @@ export default function ComparisonLanding({ page }: { page: ComparisonPage }) {
           <div className={styles.shelf} aria-hidden="true">
             <div className={styles.pills}>
               <span className={`${styles.pill} ${styles.pillOn}`}>Reading</span>
-              <span className={styles.pill}>Queued</span>
+              <span className={styles.pill}>Want to Read</span>
               <span className={styles.pill}>Completed</span>
             </div>
             <div className={styles.covers}>

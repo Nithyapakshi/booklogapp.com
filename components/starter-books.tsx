@@ -21,7 +21,7 @@ const MAX_BOOKS_FOR_LINE = 3
 const DISMISS_KEY = "booklog-starter-line-dismissed"
 
 const addedLabels: Partial<Record<BookStatus, string>> = {
-  reading: "Currently Reading",
+  reading: "Reading",
   queued: "Want to Read",
   completed: "Completed",
 }
@@ -52,7 +52,7 @@ function exactStarterMatch(results: BookSearchResult[], title: string, author: s
   return results.find((r) => cleanTitle(r.title).split(":")[0].trim() === t && authorOk(r))
 }
 
-export function StarterBooksLine() {
+export function StarterBooksLine({ onAdded }: { onAdded?: (status: string, bookId: string) => void } = {}) {
   const { createBook, books, loading, loadError } = useBooks()
   const { toast } = useToast()
   const [book, setBook] = useState<BookSearchResult | null>(null)
@@ -124,6 +124,8 @@ export function StarterBooksLine() {
         toast({ title: `Added to ${addedLabels[status] ?? "your shelf"}`, type: "success" })
       }
       setBook(null)
+      // After a successful add only: open the shelf the book went to (Adam's point 4, starter path).
+      if (result.outcome !== "duplicate" && result.books[0]) onAdded?.(status, result.books[0].id)
     } catch {
       setDialogError("The book was not saved. Please try again.")
     } finally {
@@ -229,7 +231,7 @@ export function StarterBooksLine() {
               <p style={{ ...sans, fontSize: "12.5px", color: "var(--bl-6b5c42)", marginTop: "12px", lineHeight: 1.5 }}>Add it to a tab on your shelf:</p>
               <div style={{ display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" }}>
                 <button type="button" disabled={saving} onClick={() => addTo("reading")} style={addBtn(true)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bl-c17f3e)]">Add to Reading</button>
-                <button type="button" disabled={saving} onClick={() => addTo("queued")} style={addBtn(false)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bl-c17f3e)]">Add to Queued</button>
+                <button type="button" disabled={saving} onClick={() => addTo("queued")} style={addBtn(false)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bl-c17f3e)]">Add to Want to Read</button>
                 <button type="button" disabled={saving} onClick={() => addTo("completed")} style={addBtn(false)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bl-c17f3e)]">Add to Completed</button>
               </div>
               {dialogError && <p role="alert" className="text-sm text-red-600 dark:text-red-300" style={{ marginTop: "10px" }}>{dialogError}</p>}

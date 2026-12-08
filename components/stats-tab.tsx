@@ -57,17 +57,28 @@ export function StatsTab({ onOpenCompleted }: { onOpenCompleted: () => void }) {
   const ratingSub = s.unrated === 0 ? `All ${s.finished} rated` : `${s.rated} rated · ${s.unrated} not yet rated`
   const ratingTile = s.averageRating !== null && <Tile label="Average rating" value={`${s.averageRating.toFixed(1)}★`} sub={ratingSub} />
 
+  // Starter month bars: shown once one finished book has a date (this year, else the latest dated year).
+  const starterYear = s.defaultYear
+  const starterBars = starterYear === null ? [] : monthCounts(books, starterYear).map((count, i) => ({ label: MONTHS[i], count, showLabel: true }))
+
   if (!s.full) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "720px" }}>
         <p style={{ ...sans, ...muted, fontSize: "15px", margin: 0 }}>From the books you’ve finished.</p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className={`grid grid-cols-2 ${s.starterRating !== null ? "lg:grid-cols-3" : ""} gap-3`}>
+          <Tile label="Finished this year" value={String(s.finishedThisYear)} sub={String(new Date().getFullYear())} />
           <Tile label="Books finished" value={String(s.finished)} sub="all time" />
-          {ratingTile}
+          {s.starterRating !== null && <Tile label="Your rating" value={`${s.starterRating.toFixed(1)}★`} sub={`from ${plural(s.rated, "rated book", "rated books")}`} />}
         </div>
+        {starterYear !== null && (
+          <section style={{ ...card, padding: "20px" }}>
+            <h2 style={{ ...heading, marginBottom: "16px" }}>By month, {starterYear}</h2>
+            <Bars bars={starterBars} label={`Books finished by month in ${starterYear}`} />
+          </section>
+        )}
         <section style={{ ...nudge, padding: "20px", display: "flex", flexDirection: "column", gap: "12px", alignItems: "flex-start" }}>
           <Progress done={s.finished} of={STATS_MIN_FINISHED} label={`${s.finished} of ${STATS_MIN_FINISHED} finished books`} />
-          <h2 style={heading}>Finish {plural(s.booksToFull, "more book", "more books")} to see your genres and authors</h2>
+          <h2 style={heading}>Finish {plural(s.booksToFull, "more book", "more books")} to see your top genres and authors</h2>
           <p style={{ ...sans, fontSize: "14px", margin: 0, color: "var(--bl-5a4a38)", lineHeight: 1.5 }}>
             Already tracked your reading somewhere else? Bring your history in and this page fills straight away.
           </p>

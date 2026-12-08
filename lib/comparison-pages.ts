@@ -28,7 +28,7 @@ const ICON_IMPORT = ["M12 3v12", "M7 10l5 5 5-5", "M5 21h14"]
 const START_STEPS = [
   { title: "Sign up free", text: "Use Google or your email. No app to install: BookLog works in the browser on your phone, tablet or computer." },
   { title: "Add your books", text: "Search by title or author, or scan a barcode. Coming from Goodreads? Upload your Goodreads export and your shelves come with you." },
-  { title: "Pick your next read", text: "Move books between Reading, Queued and Completed, rate what you finish, and get picks based on what you loved." },
+  { title: "Pick your next read", text: "Move books between Reading, Want to Read and Completed, rate what you finish, and get picks based on what you loved." },
 ]
 
 export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = {
@@ -42,7 +42,7 @@ export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = 
     badge: "Your reading, at a glance",
     reasonsLabel: "Why readers choose BookLog",
     reasons: [
-      { icon: ICON_SHELVES, title: "Clear shelves, nothing extra", text: "Reading, Queued, Completed, Recommendations and On Hold. Ratings and private notes on every book." },
+      { icon: ICON_SHELVES, title: "Clear shelves, nothing extra", text: "Reading, Want to Read, Completed, Recommendations and On Hold. Ratings and private notes on every book." },
       { icon: ICON_STATS, title: "Stats without the homework", text: "See how many books you finished, by month, plus your top genres, authors and average rating. No tagging needed." },
       { icon: ICON_FREE, title: "Free to use", text: "Every BookLog feature is free today. Your notes stay private, and you can export your library as a CSV file." },
     ],
@@ -62,7 +62,7 @@ export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = 
     reasonsLabel: "Why readers choose BookLog",
     reasons: [
       { icon: ICON_SCREENS, title: "Works on any screen", text: "Open BookLog in your browser on your phone, tablet or computer. Sign in and your library is there." },
-      { icon: ICON_SHELVES, title: "Shelves, ratings and notes", text: "Reading, Queued, Completed, Recommendations and On Hold, with ratings and private notes on every book." },
+      { icon: ICON_SHELVES, title: "Shelves, ratings and notes", text: "Reading, Want to Read, Completed, Recommendations and On Hold, with ratings and private notes on every book." },
       { icon: ICON_FREE, title: "Free, nothing to install", text: "Every BookLog feature is free today, and there is no app to download. Export your library as a CSV file whenever you like." },
     ],
     stepsTitle: "How to start",
@@ -80,7 +80,7 @@ export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = 
     badge: "Log a book in seconds",
     reasonsLabel: "What to look for in a book tracker",
     reasons: [
-      { icon: ICON_SHELVES, title: "Quick to log a book", text: "Search by title or author, or scan a barcode. Move books between Reading, Queued and Completed as you go." },
+      { icon: ICON_SHELVES, title: "Quick to log a book", text: "Search by title or author, or scan a barcode. Move books between Reading, Want to Read and Completed as you go." },
       { icon: ICON_IMPORT, title: "Bring your history", text: "Coming from Goodreads? Upload your export and your shelves, ratings, read dates and reviews come with you." },
       { icon: ICON_STATS, title: "See your reading, find your next book", text: "Stats on what you finished, plus book picks based on what you loved and the kind of story you want." },
     ],

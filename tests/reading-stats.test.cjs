@@ -189,3 +189,25 @@ test("Fill in the gaps only fills a finish date or a rating, through the existin
   assert.match(src, /missingDates/)
   assert.match(src, /missingRatings/)
 })
+
+test("starter view: one finished book gives this-year count, its rating and a dated year", () => {
+  const s = readingStats({ completed: [book({ selfRating: 4, finishedAt: "2026-11-01" })] }, new Date(2026, 11, 1))
+  assert.equal(s.full, false)
+  assert.equal(s.finishedThisYear, 1)
+  assert.equal(s.starterRating, 4)
+  assert.equal(s.averageRating, null) // the full-view average still waits for 3 ratings
+  assert.equal(s.defaultYear, 2026)
+})
+
+test("starter view: nothing is invented when the book has no rating or date", () => {
+  const s = readingStats({ completed: [book({ selfRating: 0 })] }, new Date(2026, 11, 1))
+  assert.equal(s.finishedThisYear, 0)
+  assert.equal(s.starterRating, null)
+  assert.equal(s.defaultYear, null)
+})
+
+test("starter view: last year's books do not count as this year", () => {
+  const s = readingStats({ completed: [book({ selfRating: 5, finishedAt: "2025-04-01" }), book({ selfRating: 3, finishedAt: "2026-02-01" })] }, new Date(2026, 11, 1))
+  assert.equal(s.finishedThisYear, 1)
+  assert.equal(s.starterRating, 4)
+})

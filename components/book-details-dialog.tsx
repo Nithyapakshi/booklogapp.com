@@ -13,6 +13,7 @@ import { useBooks } from "@/lib/book-context"
 import { useToast } from "@/hooks/use-toast"
 import { useAmazonUrl } from "@/hooks/use-amazon-url"
 import { track } from "@/lib/usage"
+import { SHELF_LABEL } from "@/lib/shelf-labels"
 
 interface BookDetailsDialogProps {
   book: {
@@ -34,19 +35,15 @@ interface BookDetailsDialogProps {
   latestEditionNotice?: boolean
   initialEdit?: boolean
   reason?: string
+  // Optional: told which shelf a new book went to, so the page can open that shelf. Only My Books search and barcode pass it.
+  onAdded?: (status: string, bookId: string) => void
 }
 
 type BookStatus = "reading" | "queued" | "completed" | "recommended" | "onHold"
 
-const statusLabels = {
-  reading: "Currently Reading",
-  queued: "Want to Read",
-  completed: "Completed",
-  recommended: "My Recommendation",
-  onHold: "On Hold",
-}
+const statusLabels = SHELF_LABEL
 
-export function BookDetailsDialog({ book, open, onClose, mode = "view", initialEdit = false, latestEditionNotice = false, reason, source = "other" }: BookDetailsDialogProps) {
+export function BookDetailsDialog({ book, open, onClose, mode = "view", initialEdit = false, latestEditionNotice = false, reason, source = "other", onAdded }: BookDetailsDialogProps) {
   const [status, setStatus] = useState<BookStatus>("reading")
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [showFullDescription, setShowFullDescription] = useState(false)
@@ -84,7 +81,7 @@ export function BookDetailsDialog({ book, open, onClose, mode = "view", initialE
     try {
       const result = await createBook(book, status)
       if (result.outcome === "duplicate") { setDuplicate(result.books[0]); toast({ title: "Already in your library", type: "warning" }) }
-      else { track("book.added_from", { source, shelf: status }, book.id); toast({ title: `Added to ${statusLabels[status]}`, type: "success" }); onClose() }
+      else { track("book.added_from", { source, shelf: status }, book.id); toast({ title: `Added to ${statusLabels[status]}`, type: "success" }); onClose(); onAdded?.(status, result.books[0].id) }
     } catch { setWriteError("The book was not saved. Please try again.") }
     finally { setSaving(false) }
   }
@@ -97,7 +94,7 @@ export function BookDetailsDialog({ book, open, onClose, mode = "view", initialE
       <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto outline-none" closeButtonClassName="inline-flex h-11 w-11 items-center justify-center" tabIndex={-1} onOpenAutoFocus={(event) => { event.preventDefault(); (event.target as HTMLElement).focus() }}>
         {writeError && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{writeError}</p>}
         {near && <p role="alert">This looks like a book you already have: {near.title} by {near.author}. <button type="button" className="underline" onClick={() => handleAddBook(true)}>Add anyway</button> <a className="underline" href={`/books?book=${encodeURIComponent(near.id)}`} onClick={onClose}>View existing book</a></p>}
-        {duplicate && <p role="alert">Already in your library: {duplicate.title} ({duplicate.status}). <a className="underline" href={`/books?book=${encodeURIComponent(duplicate.id)}`} onClick={onClose}>View existing book</a></p>}
+        {duplicate && <p role="alert">Already in your library: {duplicate.title} ({statusLabels[duplicate.status as BookStatus] || duplicate.status}). <a className="underline" href={`/books?book=${encodeURIComponent(duplicate.id)}`} onClick={onClose}>View existing book</a></p>}
         {book && !editing && <BookShareControls book={book}/>}
         <DialogHeader>
           <DialogTitle>{book?.title || ""}</DialogTitle>
@@ -156,11 +153,11 @@ export function BookDetailsDialog({ book, open, onClose, mode = "view", initialE
                     onChange={(e) => setStatus(e.target.value as BookStatus)}
                     className="w-full px-3 py-2 border rounded-md bg-card"
                   >
-                    <option value="reading">Currently Reading</option>
-                    <option value="queued">Want to Read</option>
-                    <option value="completed">Completed</option>
-                    <option value="recommended">My Recommendation</option>
-                    <option value="onHold">On Hold</option>
+                    <option value="reading">{statusLabels.reading}</option>
+                    <option value="queued">{statusLabels.queued}</option>
+                    <option value="completed">{statusLabels.completed}</option>
+                    <option value="onHold">{statusLabels.onHold}</option>
+                    <option value="recommended">{statusLabels.recommended}</option>
                   </select>
                 </div>
 

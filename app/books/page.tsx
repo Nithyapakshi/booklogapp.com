@@ -17,6 +17,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useBooks, mapTabToStatus } from "@/lib/book-context"
 import BookCard, { menuOpensUp } from "@/components/book-card"
 import BookSearch from "@/components/book-search"
+import { SHELF_LABEL, TAB_FOR_STATUS, TAB_LABEL } from "@/lib/shelf-labels"
 import { StarterBooksLine } from "@/components/starter-books"
 import type { Book } from "@/types"
 import { Sidebar } from "@/components/sidebar"
@@ -181,7 +182,7 @@ function BookListRow({ book, removeBook }: { book: Book; removeBook: (id: string
             <div className={`absolute right-0 ${menuUp ? "bottom-full mb-1" : "mt-1"} w-44 bg-card rounded-md shadow-lg border border-border py-1 z-50`} style={sans}>
               <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={()=>{setDropdownOpen(false); setEditOpen(true); setDialogOpen(true)}}>Edit details</div>
               {book.status !== "reading"     && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("reading")}>Move to Reading</div>}
-              {book.status !== "queued"      && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("queued")}>Move to Queued</div>}
+              {book.status !== "queued"      && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("queued")}>Move to Want to Read</div>}
               {book.status !== "completed"   && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("completed")}>Move to Completed</div>}
               {book.status !== "recommended" && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" title="Moves this book into My Recommendations" onClick={() => moveBook("recommended")}>&#9733; Move to Recommendations</div>}
               {book.status !== "onHold"      && <div className="px-4 py-2 text-sm hover:bg-accent cursor-pointer" onClick={() => moveBook("onHold")}>Move to On Hold</div>}
@@ -219,6 +220,9 @@ async function aiToken(): Promise<string> {
   }
 }
 
+const ASK_AI_COUNT = 8
+const ASK_AI_SLOW_MS = 20000
+
 function DiscoverTab() {
   const [prompt, setPrompt] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(false)
@@ -228,6 +232,13 @@ function DiscoverTab() {
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [isLoadingMore, setIsLoadingMore] = React.useState(false)
+  // Ask AI usually answers in 10 to 20 seconds; after 20 s the wait message changes so the reader knows it is still working.
+  const [askSlow, setAskSlow] = React.useState(false)
+  React.useEffect(() => {
+    if (!isLoading) { setAskSlow(false); return }
+    const t = setTimeout(() => setAskSlow(true), ASK_AI_SLOW_MS)
+    return () => clearTimeout(t)
+  }, [isLoading])
   const { user: discoverUser } = useAuth()
   const isDemo = useDemoAccount(discoverUser?.id)
   const discoverKey = discoverUser?.id ? `booklog.discover:${discoverUser.id}` : ""
@@ -393,13 +404,7 @@ function DiscoverTab() {
     setDialogOpen(true)
   }
 
-  const statusLabel: Record<string, string> = {
-    reading:     "Reading",
-    queued:      "Queued",
-    completed:   "Completed",
-    recommended: "Recommendations",
-    onHold:      "On Hold",
-  }
+  const statusLabel: Record<string, string> = SHELF_LABEL
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -408,7 +413,7 @@ function DiscoverTab() {
     setError(null)
     track("discover.ask_ai")
     try {
-      const results = await getAIBookRecommendations(await aiToken(), prompt, [], 8)
+      const results = await getAIBookRecommendations(await aiToken(), prompt, [], ASK_AI_COUNT)
       setRecommendations(results)
       saveDiscover(prompt, results)
     } catch (err) {
@@ -444,8 +449,8 @@ function DiscoverTab() {
   }
 
   const submitBtn = (label: string) => (
-    <button type="submit" disabled={isLoading}
-      style={{ padding: "7px 16px", background: isLoading ? "var(--bl-d4a574)" : "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", border: "none", borderRadius: "7px", fontSize: "12px", fontWeight: "500", cursor: isLoading ? "not-allowed" : "pointer", fontFamily: "'DM Sans', sans-serif", whiteSpace: "nowrap" }}>
+    <button type="submit" disabled={isLoading || !prompt.trim()}
+      style={{ padding: "7px 16px", background: isLoading || !prompt.trim() ? "var(--bl-d4a574)" : "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", border: "none", borderRadius: "7px", fontSize: "12px", fontWeight: "500", cursor: isLoading || !prompt.trim() ? "not-allowed" : "pointer", fontFamily: "'DM Sans', sans-serif", whiteSpace: "nowrap" }}>
       {isLoading ? "Generating..." : label}
     </button>
   )
@@ -473,7 +478,7 @@ function DiscoverTab() {
       ) : (
         <form onSubmit={handleSubmit} data-testid="ai-bar" style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bl-fff)", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: 24, padding: "6px 6px 6px 14px" }}>
           <span style={{ color: "var(--bl-c17f3e)" }}>✦</span>
-          <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Ask for something specific..." style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 13, color: "var(--bl-1a1208)", fontFamily: "'DM Sans', sans-serif" }} />
+          <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Tell us what you are in the mood for" style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 13, color: "var(--bl-1a1208)", fontFamily: "'DM Sans', sans-serif" }} />
           {submitBtn("Ask AI")}
         </form>
       )}
@@ -485,7 +490,7 @@ function DiscoverTab() {
       {isLoading && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "1rem 0" }}>
           <div style={{ width: "22px", height: "22px", border: "2.5px solid var(--bl-e0d5c4)", borderTopColor: "var(--bl-c17f3e)", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-          <p style={{ fontSize: "13px", color: "var(--bl-8a7560)" }}>Analysing your preferences...</p>
+          <p role="status" style={{ fontSize: "13px", color: "var(--bl-8a7560)" }}>{askSlow ? "Still working, almost there" : `Finding ${ASK_AI_COUNT} books, usually 10 to 20 seconds`}</p>
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}
@@ -558,7 +563,7 @@ function DiscoverTab() {
       {!hasAnything && !isLoading && !rowsLoading && !rowsFailed && specs.length > 0 && (
         <div style={{ background: "var(--bl-f3ede3)", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "10px", padding: "1.25rem", marginTop: 14 }}>
           <p role="status" style={{ fontSize: "12px", color: "var(--bl-8a7560)", lineHeight: "1.65" }}>
-            No library-based rows are ready to show. Describe what you enjoy in the Ask AI box above for recommendations.
+            Picks from your library appear as you add and rate more books. For now, tell us what you are in the mood for in the box above.
           </p>
         </div>
       )}
@@ -790,7 +795,7 @@ function BooksLibraryContent() {
       <p className="text-xs text-muted-foreground break-words">You finished {whatsNext.title}.</p>
       {nextVariant === "up_next" && pinnedNext && <div className="[&>section]:border-b-0 [&>section]:mt-3 [&>section]:pb-1">{/* Existing Up next card, without its own bottom rule inside this box */}<UpNext book={pinnedNext} busy={nextBusy} onStart={() => { track("next.started", { variant: "up_next" }, pinnedNext.id); setWhatsNext(null); void startNext() }} onChange={() => { track("next.change", {}); chooseOnArrive.current = true; setWhatsNext(null); setActiveTab("Queued") }}/></div>}
       {nextVariant === "shuffle" && !nextRead.error && <div className="border-t border-border mt-3 [&>section]:border-0 [&>section]:bg-transparent [&>section]:px-0 [&>section]:pb-1 [&>section]:mt-1"><QueueShuffle books={books.queued} busy={nextBusy} onMakeNext={book => void makeNextFromShuffle(book)}/></div>}
-      {nextVariant === "choose" && <div className="border-t border-border mt-3 pt-3 text-sm text-muted-foreground">You have {books.queued.length} {books.queued.length === 1 ? "book" : "books"} queued.<br/><button type="button" className="mt-1 min-h-11 underline underline-offset-2" style={{ color: "var(--bl-c17f3e)" }} onClick={() => { track("next.open_queue", {}); setWhatsNext(null); setActiveTab("Queued") }}>Choose from your queue →</button></div>}
+      {nextVariant === "choose" && <div className="border-t border-border mt-3 pt-3 text-sm text-muted-foreground">You have {books.queued.length} {books.queued.length === 1 ? "book" : "books"} in Want to Read.<br/><button type="button" className="mt-1 min-h-11 underline underline-offset-2" style={{ color: "var(--bl-c17f3e)" }} onClick={() => { track("next.open_queue", {}); setWhatsNext(null); setActiveTab("Queued") }}>Choose from Want to Read →</button></div>}
       {nextVariant === "discover" && <div className="border-t border-border mt-3 pt-3 text-sm text-muted-foreground">Your queue is empty.<br/><button type="button" className="mt-1 min-h-11 underline underline-offset-2" style={{ color: "var(--bl-c17f3e)" }} onClick={() => { track("next.open_discover", {}); setWhatsNext(null); handleSidebarTab("discover") }}>Find your next book in Discover →</button></div>}
       {nextError && <p role="alert" className="text-sm mt-2 text-red-600 dark:text-red-300">{nextError}</p>}
     </section>
@@ -886,6 +891,10 @@ function BooksLibraryContent() {
     localStorage.setItem("booklog-view-mode", mode)
   }
 
+  // A book just added from My Books search or barcode: open the shelf and page holding it and scroll to it
+  // (the same locate path as /books?show=<id>), so a new reader sees where it went.
+  const openAddedBook = (_status: string, bookId: string) => { setLocateId(bookId); setLocateStage("tab") }
+
   const handleSidebarTab = (tab: string) => {
     track("nav.opened", { tab })
     setSidebarTab(tab)
@@ -921,7 +930,7 @@ function BooksLibraryContent() {
     if (!status) { setLocateStage(null); window.history.replaceState(null, "", "/books"); return }
     setListSearch(""); setChoosingNext(false)
     if (status === "recommended") { setSidebarTab("recommended"); setRecommendedGenreFilter("All") }
-    else { setSidebarTab("my-books"); setMyBooksGenreFilter("All"); setActiveTab(({ reading: "Reading", queued: "Queued", completed: "Completed", onHold: "On Hold" } as Record<string, string>)[status] || "Reading") }
+    else { setSidebarTab("my-books"); setMyBooksGenreFilter("All"); setActiveTab(TAB_FOR_STATUS[status] || "Reading") }
     setLocateStage("page")
   }, [locateStage, locateId, loading, loadError, books])
   useEffect(() => {
@@ -1117,9 +1126,9 @@ function BooksLibraryContent() {
             <>
               {isDemo === true && <DemoBanner />}
               <div className="mb-5">
-                <BookSearch />
+                <BookSearch onAdded={openAddedBook} />
               </div>
-              <StarterBooksLine />
+              <StarterBooksLine onAdded={openAddedBook} />
               <div className="flex items-center justify-between mb-3">
                 <ul className="flex gap-2 overflow-x-auto md:flex-wrap" style={{ scrollbarWidth: "none", flexShrink: 1, minWidth: 0 }}>
                   {tabs.map((tab) => (
@@ -1134,7 +1143,7 @@ function BooksLibraryContent() {
                         fontWeight: activeTab === tab.name ? "600"     : "500",
                       }}
                     >
-                      {tab.name}{!loading && !loadError ? ` (${tab.count})` : ""}
+                      {TAB_LABEL[tab.name] || tab.name}{!loading && !loadError ? ` (${tab.count})` : ""}
                     </li>
                   ))}
                 </ul>
@@ -1183,7 +1192,7 @@ function BooksLibraryContent() {
           {sidebarTab === "recommended" && (
             <>
               <div className="mb-5">
-                <BookSearch />
+                <BookSearch onAdded={openAddedBook} />
               </div>
               <div className="flex items-center justify-between mb-3">
                 <span className="px-4 py-2 rounded-full text-sm" style={{ ...sans, background: "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", fontWeight: "600" }}>
