@@ -2,7 +2,7 @@
 
 Synced from the canonical [BookLog roadmap](https://docs.google.com/document/d/1zfv9pcx0q24nD5AR_fSGH3q-RNXN3l3sNcoXgZyyPfo/edit).
 
-Last synced: 8 December 2026 (Adam's feedback points 1 to 5 live, #115 and #116; date-precision migration applied; one-row data fix pending; previous sync 1 Dec: comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
+Last synced: 8 December 2026 (Adam's feedback points 1 to 5 live, #115 and #116; date-precision migration applied; one-row data fix done; previous sync 1 Dec: comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
 
 BookLog
 
@@ -50,7 +50,7 @@ booklogapp.com  ·  Last updated: 8 December 2026
 | Star ratings | Rate completed/recommended books 1–5 stars; persists across status changes | ✅  DONE |  |
 | Personal notes | Write notes against any book in your library | ✅  DONE | Typed notes live; dictation belongs to planned voice commands. |
 | Pagination | Large libraries paginated on My Books and public profile | ✅  DONE |  |
-| Track reading dates | Record start and finish dates per book | ✅  DONE | Month/year with optional exact day for start/finish; editable dates on Reading books; finish plus rating on Completed/Recommended adds and moves. Live 8 Dec (#116): moving a book already in Completed to Recommendations keeps its month-only dates and does not ask for the finish date again (migration 20261201_membership_keeps_precision applied to production 8 Dec). One existing copy saved with a made-up day: one-row fix approved 8 Dec, confirmation pending. |
+| Track reading dates | Record start and finish dates per book | ✅  DONE | Month/year with optional exact day for start/finish; editable dates on Reading books; finish plus rating on Completed/Recommended adds and moves. Live 8 Dec (#116): moving a book already in Completed to Recommendations keeps its month-only dates and does not ask for the finish date again (migration 20261201_membership_keeps_precision applied to production 8 Dec). One existing copy saved with a made-up day was corrected 8 Dec (one-row fix); re-checks found no remaining finish or start dates affected. |
 | Edit book details | Edit title, author, or cover image of any book | 🟡  PARTIAL | Title, author and dates editable. Blank cover/description enrichment is live; manual cover upload not built. |
 | Star / favourite a book | Mark all-time favourites with a star for quick reference | 🔲  NOT STARTED | Not built; Recommendations star is not a favourite. |
 | Sort books | Sort by date added, title, author, or rating | 🔲  NOT STARTED | Parked by the owner. No sort control in the app. |
