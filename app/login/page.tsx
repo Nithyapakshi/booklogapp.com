@@ -26,6 +26,8 @@ export default function LoginPage() {
 
   const searchParams = useSearchParams()
   const redirectPath = safeAuthReturn(searchParams.get("next"))
+  // Set by Settings > Delete account after the account is gone.
+  const accountDeleted = searchParams.get("deleted") === "1"
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -102,6 +104,11 @@ export default function LoginPage() {
         {error && (
           <div style={{ padding: "10px 14px", background: "var(--bl-fdf2f2)", border: "0.5px solid var(--bl-e8c4c4)", color: "var(--bl-a04040)", borderRadius: "7px", fontSize: "13px", marginBottom: "1rem" }}>
             {error}
+          </div>
+        )}
+        {accountDeleted && !status && !error && (
+          <div role="status" style={{ padding: "10px 14px", background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", color: "var(--bl-7a5530)", borderRadius: "7px", fontSize: "13px", marginBottom: "1rem" }}>
+            Your account and everything in it have been deleted.
           </div>
         )}
         {status && !error && (
