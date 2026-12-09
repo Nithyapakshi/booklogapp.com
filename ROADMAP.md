@@ -2,7 +2,7 @@
 
 Synced from the canonical [BookLog roadmap](https://docs.google.com/document/d/1zfv9pcx0q24nD5AR_fSGH3q-RNXN3l3sNcoXgZyyPfo/edit).
 
-Last synced: 8 December 2026 (Adam's feedback points 1 to 5 live, #115 and #116; date-precision migration applied; one-row data fix done; previous sync 1 Dec: comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
+Last synced: 9 December 2026 (account deletion live, #128; previous sync 8 Dec: Adam's feedback points 1 to 5 live, #115 and #116; date-precision migration applied; one-row data fix done; previous sync 1 Dec: comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
 
 BookLog
 
@@ -19,6 +19,7 @@ booklogapp.com  ·  Last updated: 8 December 2026
 | Sign up | Create an account with email and one password; names optional | ✅  DONE |  |
 | Log in | Sign in securely; reading data loads automatically on login | ✅  DONE |  |
 | Sign out | Securely log out from the navigation bar | ✅  DONE | 27 Nov (#104): Sign out in Settings on phones now goes to the login page; signing out clears saved account details from the device. |
+| Delete account | Readers delete their own account and everything in it from Settings | ✅  DONE | Live 9 Dec (#128). Settings › Your data, type DELETE. Removes books, notes, profile, shares, email choices and feedback, then the login; shared pages stop showing at once. Usage records kept without the person. Never shown on demo libraries. |
 | Forgot password | Request a password reset link via email | ✅  DONE |  |
 | Reset password | Set a new password via the reset link | ✅  DONE |  |
 | Sign in with Google | Google sign-in alongside email/password | ✅  DONE | Existing library preserved. |
@@ -182,7 +183,7 @@ booklogapp.com  ·  Last updated: 8 December 2026
 | Native iOS & Android app | Locally bundled Capacitor client reusing existing screens/backend | PLAN PREPARED | Build not approved. Prove sign-in/search/add/status/note/relaunch on both devices; RN/Expo fallback only if needed. |
 | Offline access | View library without an internet connection | 🔲  NOT STARTED | Viewing first; no offline writes or conflict handling approved. |
 | Home screen widget | Widget showing currently reading book | 🔲  NOT STARTED |  |
-| Mobile account and release readiness | Deletion, privacy disclosures, login and store requirements | NOT STARTED | Part of mobile feasibility planning; no accounts, fees or release approved. |
+| Mobile account and release readiness | Deletion, privacy disclosures, login and store requirements | NOT STARTED | Self-service account deletion is live (9 Dec, #128). Part of mobile feasibility planning; no accounts, fees or release approved. |
 
 ### 14. Distribution & Growth
 
@@ -251,3 +252,4 @@ booklogapp.com  ·  Last updated: 8 December 2026
 | 26 Nov | Sharing: one Share button for a book, a tab or the whole library (Recommendations, Reading, Queued, Completed; never On Hold). Links are fixed at share time: books removed later drop off, books added later never appear. Old profile links stay as they are; the public/private switch stays in Settings. | Agreed board by board with the owner before building (9 mock-up boards). Fixed links show exactly what was shared. Released in parts; Instinct tested each preview on synthetic accounts, and production database changes ran only on the owner's direct go. |
 | 26 Nov | Readers pick the shelf when adding a shared book, and can add several books from one link after signing up or signing in, Google included. | Owner's decision (board 5): the reader decides which shelf a shared book goes to. Google sign-in from a share link needed one added return address on production (approved 26 Nov). |
 | 27 Nov | Share popup simplified (no saved-choice note, no preview card, one privacy line); phone bottom tab reads Settings; Remove asks first, and on Recommendations only takes the book off that list. Unused share links are kept for now. | Owner's phone review. The saved-choice note could contradict the current choice and the preview card was cut off. The tab sometimes showed the email prefix. A stray tap deleted a book with its notes. Unused links are small rows looked up by their code; revisit only if they grow enough to cost money or slow the app. |
+| 9 Dec | Readers can delete their own account from Settings (typed DELETE). Usage records are kept without the person; the deletion itself is recorded once, not as book removals. | Trust gap found in the 9 Dec hands-on test, fixed before more users arrive. Keeps metrics whole without keeping anything that identifies the reader. Owner's go 9 Dec; tested on preview and production by Instinct. |
