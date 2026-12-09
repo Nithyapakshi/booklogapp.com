@@ -10,6 +10,7 @@ import { buildLibraryCsv, csvFileName } from "@/lib/csv-export"
 import { GoodreadsImport } from "@/components/goodreads-import"
 import { track } from "@/lib/usage"
 import { useDemoAccount } from "@/hooks/use-demo-account"
+import { DeleteAccount } from "@/components/delete-account"
 
 export default function SettingsPage() {
   const { user, signOut } = useAuth()
@@ -292,6 +293,11 @@ export default function SettingsPage() {
             {exportMsg && <p role="status" style={{ fontSize: "12px", color: "var(--bl-6b5c42)", margin: "10px 0 0" }}>{exportMsg}</p>}
             <div style={{ borderTop: "0.5px solid var(--bl-e0d5c4)", margin: "16px 0" }} />
             <GoodreadsImport />
+            {/* Demo libraries share one login with every visitor, so they never show this. */}
+            {isDemo === false && <>
+              <div style={{ borderTop: "0.5px solid var(--bl-e0d5c4)", margin: "16px 0" }} />
+              <DeleteAccount />
+            </>}
           </div>
         </div>
 
