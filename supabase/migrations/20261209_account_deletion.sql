@@ -34,19 +34,34 @@ alter table public.usage_events add constraint usage_events_user_id_fkey
   foreign key (user_id) references auth.users(id) on delete set null;
 
 -- 2. The only way in: the signed-in reader, their own account, with the typed confirmation.
-create function public.delete_my_account(p_confirm text) returns text
+-- Returns {"status": ...}; on success also the share links that existed, so the app can clear the saved
+-- copies of those pages at once (shared pages are cached for up to 24 hours).
+drop function if exists public.delete_my_account(text);
+create function public.delete_my_account(p_confirm text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   uid uuid := auth.uid();
   anon_id uuid := gen_random_uuid();
   t record;
+  links jsonb := '{}'::jsonb;
 begin
-  if uid is null then return 'not_signed_in'; end if;
-  if p_confirm is distinct from 'DELETE' then return 'not_confirmed'; end if;
+  if uid is null then return jsonb_build_object('status', 'not_signed_in'); end if;
+  if p_confirm is distinct from 'DELETE' then return jsonb_build_object('status', 'not_confirmed'); end if;
   if to_regclass('public.demo_accounts') is not null
      and exists (select 1 from public.demo_accounts where user_id = uid) then
-    return 'demo';
+    return jsonb_build_object('status', 'demo');
   end if;
+
+  -- The reader's share links and profile name, read before they go (only tokens, titles and the username).
+  if to_regclass('public.book_shares') is not null then
+    links := links || jsonb_build_object('books', coalesce((select jsonb_agg(jsonb_build_object('token', s.token, 'title', s.title))
+      from public.book_shares s where s.owner_id = uid), '[]'::jsonb));
+  end if;
+  if to_regclass('public.collection_shares') is not null then
+    links := links || jsonb_build_object('collections', coalesce((select jsonb_agg(c.token)
+      from public.collection_shares c where c.owner_id = uid), '[]'::jsonb));
+  end if;
+  links := links || jsonb_build_object('username', (select p.username from public.profiles p where p.user_id = uid limit 1));
 
   -- Every public table holding this reader's rows, found by column so no table is missed.
   for t in
@@ -70,7 +85,7 @@ begin
   -- The login last: this also ends every session and empties user_id on the usage records.
   -- If any step above fails, the whole call is undone and nothing is deleted.
   delete from auth.users where id = uid;
-  return 'deleted';
+  return jsonb_build_object('status', 'deleted', 'links', links);
 end $$;
 
 revoke all on function public.delete_my_account(text) from public, anon;

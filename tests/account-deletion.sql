@@ -13,6 +13,8 @@ insert into books(id,user_id,title,author,status) values
 insert into book_notes(user_id,book_id,notes) values
   ('33333333-3333-4333-8333-333333333333','del-book-1','synthetic note A'),
   ('44444444-4444-4444-8444-444444444444','keep-book-1','synthetic note B');
+insert into book_shares(token,owner_id,display_name,title,author) values
+  ('55555555-5555-4555-8555-555555555555','33333333-3333-4333-8333-333333333333','Synthetic A','Synthetic A1','Test');
 -- An older usage record for A, written before the deletion (a past action that should survive, anonymised).
 insert into usage_events(user_id,event,source) values ('33333333-3333-4333-8333-333333333333','app.opened','db');
 
@@ -21,13 +23,16 @@ select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333'
 
 -- Without the typed confirmation nothing happens.
 do $$ begin
-  if public.delete_my_account('delete') <> 'not_confirmed' then raise exception 'Deleted without the typed DELETE'; end if;
-  if public.delete_my_account(null) <> 'not_confirmed' then raise exception 'Deleted with no confirmation'; end if;
+  if public.delete_my_account('delete')->>'status' <> 'not_confirmed' then raise exception 'Deleted without the typed DELETE'; end if;
+  if public.delete_my_account(null)->>'status' <> 'not_confirmed' then raise exception 'Deleted with no confirmation'; end if;
 end $$;
 
 -- With it, A is deleted.
-do $$ begin
-  if public.delete_my_account('DELETE') <> 'deleted' then raise exception 'Deletion did not report deleted'; end if;
+do $$ declare r jsonb; begin
+  r := public.delete_my_account('DELETE');
+  if r->>'status' <> 'deleted' then raise exception 'Deletion did not report deleted'; end if;
+  -- The app clears the saved copies of these pages, so the share link must come back.
+  if not (r->'links'->'books' @> '[{"token":"55555555-5555-4555-8555-555555555555"}]'::jsonb) then raise exception 'Share link not returned for cache clearing'; end if;
 end $$;
 
 reset role;
@@ -36,6 +41,7 @@ do $$ begin
   if exists(select 1 from books where user_id='33333333-3333-4333-8333-333333333333') then raise exception 'Books not deleted'; end if;
   if exists(select 1 from book_notes where user_id='33333333-3333-4333-8333-333333333333') then raise exception 'Notes not deleted'; end if;
   if exists(select 1 from profiles where user_id='33333333-3333-4333-8333-333333333333') then raise exception 'Profile not deleted'; end if;
+  if exists(select 1 from book_shares where owner_id='33333333-3333-4333-8333-333333333333') then raise exception 'Share not deleted'; end if;
   -- B untouched.
   if not exists(select 1 from auth.users where id='44444444-4444-4444-8444-444444444444') then raise exception 'Other login touched'; end if;
   if (select count(*) from books where user_id='44444444-4444-4444-8444-444444444444') <> 1 then raise exception 'Other books touched'; end if;
@@ -56,7 +62,7 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
 do $$ begin
-  if to_regclass('public.demo_accounts') is not null and public.delete_my_account('DELETE') <> 'demo' then
+  if to_regclass('public.demo_accounts') is not null and public.delete_my_account('DELETE')->>'status' <> 'demo' then
     raise exception 'Demo account was not refused';
   end if;
 end $$;

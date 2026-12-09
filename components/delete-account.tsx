@@ -3,9 +3,11 @@ import { useState } from "react"
 import { createClientSupabaseClient } from "@/lib/supabase/client"
 import { useAuth } from "@/components/auth/auth-provider"
 import { track } from "@/lib/usage"
+import { deleteMyAccount } from "@/app/actions/delete-account"
 
 // Settings > Your data > Delete account. The reader types DELETE, then the database removes their account
-// and everything in it in one step (delete_my_account). Nothing is deleted unless that whole step succeeds.
+// and everything in it in one step (delete_my_account), and the server clears the saved copies of their shared
+// pages. Nothing is deleted unless that whole step succeeds.
 export const DELETE_WORD = "DELETE"
 
 export function DeleteAccount() {
@@ -21,8 +23,13 @@ export function DeleteAccount() {
     setBusy(true)
     setError("")
     try {
-      const { data, error: rpcError } = await createClientSupabaseClient().rpc("delete_my_account", { p_confirm: DELETE_WORD })
-      if (rpcError || data !== "deleted") throw new Error("not deleted")
+      // A fresh session first, so a stale sign-in (for example after a demo library in the same browser) still works.
+      const auth = createClientSupabaseClient().auth
+      const { data: refreshed } = await auth.refreshSession()
+      const token = refreshed.session?.access_token || (await auth.getSession()).data.session?.access_token
+      if (!token) throw new Error("signed out")
+      const result = await deleteMyAccount(token, DELETE_WORD)
+      if (result.status !== "deleted") throw new Error(result.status)
       try { await signOut() } catch {}
       window.location.href = "/login?deleted=1"
     } catch {
@@ -64,7 +71,7 @@ export function DeleteAccount() {
             <button
               onClick={handleDelete}
               disabled={!ready}
-              style={{ background: ready ? danger : "var(--bl-e0d5c4)", color: "#fff", border: "none", borderRadius: "6px", padding: "8px 18px", fontSize: "13px", fontFamily: "'DM Sans', sans-serif", cursor: ready ? "pointer" : "not-allowed", fontWeight: 600 }}
+              style={{ background: ready ? danger : "var(--bl-e0d5c4)", color: "#fff", border: "none", borderRadius: "6px", padding: "8px 18px", fontSize: "13px", fontFamily: "'DM Sans', sans-serif", cursor: ready ? "pointer" : "not-allowed", fontWeight: 600, opacity: ready ? 1 : 0.45 }}
             >
               {busy ? "Deleting…" : "Delete my account"}
             </button>
