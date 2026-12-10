@@ -43,6 +43,7 @@ test('the r/indiehackers post link carries the agreed tags',async()=>{
  const {shortLinkRedirects}=await import('../lib/short-links.mjs')
  const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
  assert.equal(m['/go/indiehackers'],'/home?utm_source=indiehackers&utm_medium=indiehackers&utm_campaign=ih_post1')
+ for(const c of ['cosylondon','sbcabudhabi','readakitaab'])assert.equal(m['/go/'+c],`/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=${c}`)
 })
 
 test('a bad tag is refused at build time',async()=>{
