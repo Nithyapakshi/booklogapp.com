@@ -19,7 +19,9 @@ function GoogleMark() {
   )
 }
 
-export function GoogleSignInButton({ onError }: { onError?: (message: string) => void }) {
+// prominent: the signup page's version. Larger, listed first, with a one-line reason to use it
+// and an "or sign up with email" divider. The login page keeps the default look.
+export function GoogleSignInButton({ onError, prominent = false }: { onError?: (message: string) => void; prominent?: boolean }) {
   const [busy, setBusy] = useState(false)
   if (!GOOGLE_LOGIN_ENABLED) return null
 
@@ -48,14 +50,17 @@ export function GoogleSignInButton({ onError }: { onError?: (message: string) =>
         type="button"
         onClick={handleGoogle}
         disabled={busy}
-        style={{ width: "100%", padding: "10px", background: "var(--bl-fff)", color: "var(--bl-1a1208)", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: "7px", fontSize: "13px", fontWeight: "500", cursor: busy ? "not-allowed" : "pointer", fontFamily: "DM Sans, sans-serif", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "1rem" }}
+        style={{ width: "100%", padding: prominent ? "12px" : "10px", background: "var(--bl-fff)", color: "var(--bl-1a1208)", border: prominent ? "1px solid var(--bl-c17f3e)" : "0.5px solid var(--bl-d4c5a9)", borderRadius: "7px", fontSize: prominent ? "14px" : "13px", fontWeight: prominent ? "600" : "500", cursor: busy ? "not-allowed" : "pointer", fontFamily: "DM Sans, sans-serif", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: prominent ? "6px" : "1rem" }}
       >
         <GoogleMark />
         {busy ? "Opening Google..." : "Continue with Google"}
       </button>
+      {prominent && (
+        <p style={{ textAlign: "center", fontSize: "12px", color: "var(--bl-8a7560)", marginBottom: "1rem" }}>Quickest way in. No confirmation email needed.</p>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "1rem" }}>
         <div style={{ flex: 1, height: "0.5px", background: "var(--bl-e0d5c4)" }} />
-        <span style={{ fontSize: "12px", color: "var(--bl-8a7560)" }}>or</span>
+        <span style={{ fontSize: "12px", color: "var(--bl-8a7560)" }}>{prominent ? "or sign up with email" : "or"}</span>
         <div style={{ flex: 1, height: "0.5px", background: "var(--bl-e0d5c4)" }} />
       </div>
     </>

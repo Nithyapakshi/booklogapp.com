@@ -13,7 +13,7 @@ export function authReturnFromLocation(): string {
   if (typeof window === "undefined") return "/books"
   return safeAuthReturn(new URL(window.location.href).searchParams.get("next"))
 }
-export function callbackUrl(): string {
-  const next = authReturnFromLocation()
+export function callbackUrl(returnPath?: string): string {
+  const next = returnPath === undefined ? authReturnFromLocation() : safeAuthReturn(returnPath)
   return `${window.location.origin}/auth/callback${next === "/books" ? "" : `?next=${encodeURIComponent(next)}`}`
 }

@@ -9,7 +9,7 @@ test('auth return is an exact one-book Save path, never an open redirect',()=>{
 })
 test('all auth exits preserve validated next, callback still handles session/exchange',()=>{
  assert.match(read('app/login/page.tsx'),/window.location.href = redirectPath/)
- assert.match(read('app/signup/page.tsx'),/router.push\(authReturnFromLocation\(\)\)/)
+ const signup=read('app/signup/page.tsx');assert.match(signup,/safeAuthReturn\(search.get\(\"next\"\)\)/);assert.match(signup,/if \(stillOnIntent\(\)\) router.push\(intent.next\)/)
  assert.match(read('components/auth/auth-provider.tsx'),/callbackUrl\(\)/)
  assert.match(read('components/google-sign-in-button.tsx'),/redirectTo: callbackUrl\(\)/)
  const cb=read('app/auth/callback/page.tsx');assert.match(cb,/exchangeCodeForSession/);assert.equal((cb.match(/router.replace\(authReturnFromLocation\(\)\)/g)||[]).length,2)
