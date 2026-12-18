@@ -4,7 +4,7 @@ import { SharedBookContext } from "@/components/shared-book-context"
 import { authReturnFromLocation } from "@/lib/auth-return"
 import type React from "react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/components/auth/auth-provider"
 import { createClientSupabaseClient } from "@/lib/supabase/client"
@@ -53,6 +53,7 @@ export default function SignupPage() {
   const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const signupInFlight = useRef(false)
   const [message, setMessage] = useState<string | null>(null)
 
   const [nextPath, setNextPath] = useState("/books")
@@ -62,6 +63,8 @@ export default function SignupPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (signupInFlight.current) return
+    signupInFlight.current = true
     setError(null)
     setMessage(null)
 
@@ -96,6 +99,7 @@ export default function SignupPage() {
       setError("An unexpected error occurred")
       console.error(err)
     } finally {
+      signupInFlight.current = false
       setIsLoading(false)
     }
   }
