@@ -15,9 +15,9 @@ test("signup name fields are optional, email and password stay required", () => 
   assert.ok(/id="password"[^>]*required/.test(s), "password still required")
 })
 
-test("signup confirmation message promises automatic sign-in", () => {
+test("signup check step offers the code and still points to the email link", () => {
   const s = fs.readFileSync("app/signup/page.tsx", "utf8")
-  assert.ok(s.includes("The link signs you in and takes you straight to your library"), "new confirm message")
+  assert.ok(s.includes("You can also open the link in the email"), "link still offered alongside the code")
   assert.ok(!s.includes("then log in"), "old 'then log in' wording gone")
 })
 
