@@ -4,9 +4,7 @@ test('a rate-limited signup never claims an email was sent',async()=>{
  const {signupErrorText,SIGNUP_RATE_LIMIT_TEXT}=await import('../lib/signup-error.mjs')
  assert.equal(signupErrorText({status:429,code:'over_email_send_rate_limit',message:'email rate limit exceeded'}),SIGNUP_RATE_LIMIT_TEXT)
  assert.equal(signupErrorText({message:'Email rate limit exceeded'}),SIGNUP_RATE_LIMIT_TEXT)
- assert.match(SIGNUP_RATE_LIMIT_TEXT,/^No email was sent just now\./)
- assert.match(SIGNUP_RATE_LIMIT_TEXT,/inbox/)
- assert.match(SIGNUP_RATE_LIMIT_TEXT,/spam/)
+ assert.equal(SIGNUP_RATE_LIMIT_TEXT,'Try again in 60 seconds.')
  assert.doesNotMatch(SIGNUP_RATE_LIMIT_TEXT,/we sent|we've sent|has been sent/i)
 })
 

@@ -30,14 +30,41 @@ test('cooldown seconds come from the per-address message, else 60',async()=>{
  assert.ok(!isRateLimited({message:'Password should be at least 6 characters.'}))
 })
 
-test('wait wording counts down and never says an email was sent',async()=>{
- const {waitText}=await import('../lib/signup-error.mjs')
- assert.equal(waitText(42,'signup'),'No email was sent just now. You can try again in 42 seconds. If you signed up earlier, check your inbox and spam for a BookLog email.')
- assert.match(waitText(1,'signup'),/in 1 second\./)
+test('wait wording is "Try again in N seconds" and counts down',async()=>{
+ const {waitText,SIGNUP_RATE_LIMIT_TEXT}=await import('../lib/signup-error.mjs')
+ assert.equal(SIGNUP_RATE_LIMIT_TEXT,'Try again in 60 seconds.')
+ assert.equal(waitText(60,'signup'),'Try again in 60 seconds.')
+ assert.equal(waitText(42.2,'signup'),'Try again in 43 seconds.')
+ assert.equal(waitText(1,'signup'),'Try again in 1 second.')
+ assert.equal(waitText(30,'resend'),'Try again in 30 seconds.')
  assert.equal(waitText(0,'signup'),'You can try again now.')
- assert.match(waitText(30,'resend'),/^No new email was sent\. You can resend in 30 seconds\./)
  assert.equal(waitText(0,'resend'),'You can resend the email now.')
- for(const t of [waitText(42,'signup'),waitText(30,'resend')]) assert.doesNotMatch(t,/we sent|we've sent|has been sent/i)
+ for(const t of [waitText(42,'signup'),waitText(30,'resend'),SIGNUP_RATE_LIMIT_TEXT]){
+  assert.doesNotMatch(t,/No email was sent/i)
+  assert.doesNotMatch(t,/we sent|we've sent|has been sent/i)
+ }
+})
+
+test('the wait timer stays on screen while counting, outside the button',()=>{
+ const s=fs.readFileSync(__dirname+'/../app/signup/page.tsx','utf8')
+ assert.match(s,/\{formWait > 0 && \(\s*<div role="timer"/)
+ assert.match(s,/\{showResendWait && resendWait > 0 && \(\s*<div role="timer"/)
+ assert.doesNotMatch(s,/No email was sent/)
+})
+
+test('first name is required, last name is optional',async()=>{
+ const {FIRST_NAME_REQUIRED_TEXT}=await import('../lib/signup-error.mjs')
+ assert.equal(FIRST_NAME_REQUIRED_TEXT,'Please enter your first name.')
+ const s=fs.readFileSync(__dirname+'/../app/signup/page.tsx','utf8')
+ assert.match(s,/>First name<\/label>/)
+ assert.match(s,/>Last name \(optional\)<\/label>/)
+ assert.doesNotMatch(s,/First name \(optional\)/)
+ assert.match(s,/aria-required="true"/)
+ // The check runs before anything is sent, and a blank last name is never checked.
+ const submit=s.slice(s.indexOf('const handleSubmit'),s.indexOf('const acceptSuggestion'))
+ assert.ok(submit.indexOf('if (!firstName.trim())')!==-1)
+ assert.ok(submit.indexOf('if (!firstName.trim())')<submit.indexOf('await signUp('))
+ assert.doesNotMatch(submit,/lastName\.trim\(\)/)
 })
 
 test('an address that already has an account gets no "we sent" message',async()=>{

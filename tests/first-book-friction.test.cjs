@@ -7,9 +7,10 @@ test("signup asks for one password field, not two", () => {
   assert.strictEqual((s.match(/type="password"/g) || []).length, 1, "exactly one password input")
 })
 
-test("signup name fields are optional, email and password stay required", () => {
+test("signup: first name required (18 Dec 2026), last name optional, email and password stay required", () => {
   const s = fs.readFileSync("app/signup/page.tsx", "utf8")
-  assert.ok(!/id="first-name"[^>]*required/.test(s), "first name not required")
+  assert.ok(/id="first-name"[^>]*aria-required="true"/.test(s), "first name required")
+  assert.ok(s.includes("if (!firstName.trim())"), "blank first name blocked before signUp")
   assert.ok(!/id="last-name"[^>]*required/.test(s), "last name not required")
   assert.ok(/id="email"[^>]*required/.test(s), "email still required")
   assert.ok(/id="password"[^>]*required/.test(s), "password still required")

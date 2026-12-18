@@ -13,6 +13,7 @@ import { CONSENT_LEAD, CONSENT_REST, signupConsentMetadata } from "@/lib/marketi
 import {
   ALREADY_REGISTERED_TEXT,
   DEFAULT_COOLDOWN_SECONDS,
+  FIRST_NAME_REQUIRED_TEXT,
   codeErrorText,
   cooldownSeconds,
   isRateLimited,
@@ -121,6 +122,8 @@ export default function SignupPage() {
   const [now, setNow] = useState(() => Date.now())
 
   const emailRef = useRef<HTMLInputElement>(null)
+  const firstNameRef = useRef<HTMLInputElement>(null)
+  const [firstNameError, setFirstNameError] = useState(false)
   const codeRef = useRef<HTMLInputElement>(null)
 
   const [nextPath, setNextPath] = useState("/books")
@@ -182,6 +185,13 @@ export default function SignupPage() {
     setError(null)
     setNotice(null)
     setMessage(null)
+
+    // First name is required; last name is optional.
+    if (!firstName.trim()) {
+      setFirstNameError(true)
+      firstNameRef.current?.focus()
+      return
+    }
 
     const address = email.trim()
     if (secondsLeftFor(address) > 0) {
@@ -342,7 +352,6 @@ export default function SignupPage() {
 
   const formWait = secondsLeftFor(email)
   const resendWait = pendingEmail ? secondsLeftFor(pendingEmail) : 0
-  const showFormWait = waitKind === "signup" && !pendingEmail
   const showResendWait = waitKind === "resend" && !!pendingEmail
 
   return (
@@ -369,8 +378,10 @@ export default function SignupPage() {
             <div aria-live="polite">
               {notice && <div style={noteBox}>{notice}</div>}
               {codeError && <div role="alert" style={errorBox}>{codeError}</div>}
-              {showResendWait && <div style={noteBox}>{waitText(resendWait, "resend")}</div>}
             </div>
+            {showResendWait && resendWait > 0 && (
+              <div role="timer" aria-label={waitText(resendWait, "resend")} data-testid="wait-timer" style={noteBox}>{waitText(resendWait, "resend")}</div>
+            )}
 
             <form onSubmit={handleVerify}>
               <div style={{ marginBottom: "1rem" }}>
@@ -421,22 +432,42 @@ export default function SignupPage() {
                   <Link href={`/login?next=${encodeURIComponent(nextPath)}`} style={{ color: "var(--bl-c17f3e)", fontWeight: 500 }}>Log in</Link>
                 </div>
               )}
-              {showFormWait && <div style={noteBox}>{waitText(formWait, "signup")}</div>}
               {message && <div style={noteBox}>{message}</div>}
             </div>
+            {formWait > 0 && (
+              <div role="timer" aria-label={waitText(formWait, "signup")} data-testid="wait-timer" style={noteBox}>{waitText(formWait, "signup")}</div>
+            )}
 
             <GoogleSignInButton onError={setError} prominent />
 
             <form onSubmit={handleSubmit}>
               {/* First / Last name row */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "1rem" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "1rem", alignItems: "start" }}>
                 <div>
-                  <label htmlFor="first-name" style={labelStyle}>First name (optional)</label>
-                  <input id="first-name" name="first-name" type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} style={inputStyle} />
+                  <label htmlFor="first-name" style={labelStyle}>First name</label>
+                  <input
+                    ref={firstNameRef}
+                    id="first-name"
+                    name="first-name"
+                    type="text"
+                    autoComplete="given-name"
+                    aria-required="true"
+                    aria-invalid={firstNameError || undefined}
+                    aria-describedby={firstNameError ? "first-name-error" : undefined}
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value)
+                      if (firstNameError && e.target.value.trim()) setFirstNameError(false)
+                    }}
+                    style={{ ...inputStyle, ...(firstNameError ? { border: "1px solid var(--bl-a04040)" } : {}) }}
+                  />
+                  {firstNameError && (
+                    <p id="first-name-error" role="alert" style={{ marginTop: "4px", fontSize: "12px", color: "var(--bl-a04040)" }}>{FIRST_NAME_REQUIRED_TEXT}</p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="last-name" style={labelStyle}>Last name (optional)</label>
-                  <input id="last-name" name="last-name" type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} style={inputStyle} />
+                  <input id="last-name" name="last-name" type="text" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} style={inputStyle} />
                 </div>
               </div>
 
