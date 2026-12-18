@@ -1,16 +1,29 @@
 "use client"
 
 import { SharedBookContext } from "@/components/shared-book-context"
-import { authReturnFromLocation } from "@/lib/auth-return"
+import { authReturnFromLocation, callbackUrl, safeAuthReturn } from "@/lib/auth-return"
 import type React from "react"
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
+import { Suspense, useEffect, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "@/components/auth/auth-provider"
 import { createClientSupabaseClient } from "@/lib/supabase/client"
 import { GoogleSignInButton } from "@/components/google-sign-in-button"
 import { CONSENT_LEAD, CONSENT_REST, signupConsentMetadata } from "@/lib/marketing-consent"
-import { signupErrorText } from "@/lib/signup-error.mjs"
+import {
+  DEFAULT_COOLDOWN_SECONDS,
+  FIRST_NAME_REQUIRED_TEXT,
+  SIGNUP_RATE_LIMIT_TEXT,
+  codeErrorText,
+  cooldownSeconds,
+  isRateLimited,
+  isExistingSignupError,
+  parseSignupOtp,
+  signupErrorText,
+  waitText,
+} from "@/lib/signup-error.mjs"
+import { suggestEmail } from "@/lib/email-typo.mjs"
+import { makePendingSignup, matchingPendingSignup, PENDING_SIGNUP_KEY } from "@/lib/signup-pending.mjs"
 import { readStoredSource, signupSourceMetadata } from "@/lib/signup-source"
 
 function BookLogLogo({ size = 22 }: { size?: number }) {
@@ -44,7 +57,54 @@ const labelStyle: React.CSSProperties = {
   marginBottom: "4px",
 }
 
+const errorBox: React.CSSProperties = { padding: "10px 14px", background: "var(--bl-fdf2f2)", border: "0.5px solid var(--bl-e8c4c4)", color: "var(--bl-a04040)", borderRadius: "7px", fontSize: "13px", marginBottom: "1rem" }
+const noteBox: React.CSSProperties = { padding: "10px 14px", background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", color: "var(--bl-7a5530)", borderRadius: "7px", fontSize: "13px", marginBottom: "1rem" }
+const linkButton: React.CSSProperties = { background: "none", border: "none", padding: 0, color: "var(--bl-c17f3e)", fontWeight: 500, fontSize: "inherit", cursor: "pointer", fontFamily: "DM Sans, sans-serif", textDecoration: "underline" }
+
+function primaryButton(disabled: boolean): React.CSSProperties {
+  return { width: "100%", padding: "10px", background: disabled ? "var(--bl-d4a574)" : "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", border: "none", borderRadius: "7px", fontSize: "13px", fontWeight: "500", cursor: disabled ? "not-allowed" : "pointer", fontFamily: "DM Sans, sans-serif" }
+}
+
+// Only matching, unexpired signup intent survives a refresh of this tab.
+const PENDING_KEY = PENDING_SIGNUP_KEY
+// Supabase's wait before another email: per address, or for everyone ("*") when the
+// whole project is throttled.
+const COOLDOWN_KEY = "booklog.signup.cooldown"
+
+type Cooldown = { email: string; until: number; exact: boolean; local?: boolean }
+type PendingSignup = ReturnType<typeof makePendingSignup>
+// Enable only where the active confirmation email has a verified code and link.
+const SIGNUP_CODE_ENABLED = process.env.NEXT_PUBLIC_BOOKLOG_SIGNUP_CODE === "true"
+
+function readSession<T>(key: string): T | null {
+  try {
+    const raw = window.sessionStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function writeSession(key: string, value: unknown) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, JSON.stringify(value))
+  } catch {}
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
 export default function SignupPage() {
+  return <Suspense fallback={null}><SignupRoute /></Suspense>
+}
+
+function SignupRoute() {
+  const search = useSearchParams()
+  const nextPath = safeAuthReturn(search.get("next"))
+  return <SignupPageForIntent key={nextPath} nextPath={nextPath} />
+}
+
+function SignupPageForIntent({ nextPath }: { nextPath: string }) {
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
   const [email, setEmail] = useState("")
@@ -52,32 +112,149 @@ export default function SignupPage() {
   // Unticked by default: a pre-ticked box is not valid consent.
   const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const signupInFlight = useRef(false)
   const [message, setMessage] = useState<string | null>(null)
 
-  const [nextPath, setNextPath] = useState("/books")
-  useEffect(()=>setNextPath(authReturnFromLocation()),[])
+  // Step 2: "Check your email", with the address shown back, a code box and resend.
+  const [pending, setPending] = useState<PendingSignup | null>(null)
+  const active = useRef(false)
+  const [code, setCode] = useState("")
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const [verifying, setVerifying] = useState(false)
+  const [resending, setResending] = useState(false)
+  const pendingAction = useRef<"verify" | "resend" | null>(null)
+
+  // "Did you mean ...?" Only a suggestion; the reader picks.
+  const [suggestion, setSuggestion] = useState<string | null>(null)
+  const [keptAddress, setKeptAddress] = useState<string | null>(null)
+
+  const [cooldown, setCooldown] = useState<Cooldown | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+
+  const emailRef = useRef<HTMLInputElement>(null)
+  const firstNameRef = useRef<HTMLInputElement>(null)
+  const [firstNameError, setFirstNameError] = useState(false)
+  const codeRef = useRef<HTMLInputElement>(null)
+
+  const stillOnIntent = () => active.current && authReturnFromLocation() === nextPath
+
+  useEffect(() => {
+    active.current = true
+    const restored = matchingPendingSignup(readSession(PENDING_KEY), nextPath)
+    if (restored) {
+      setPending(restored)
+      setEmail(restored.email)
+    } else {
+      writeSession(PENDING_KEY, null)
+    }
+    const saved = readSession<Cooldown>(COOLDOWN_KEY)
+    if (saved && saved.until > Date.now()) setCooldown(saved)
+    return () => { active.current = false }
+  }, [nextPath])
+
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setTimeout(() => {
+      if (authReturnFromLocation() !== nextPath) return
+      writeSession(PENDING_KEY, null)
+      setPending(null)
+      setCode("")
+      setCodeError(null)
+      setNotice(null)
+    }, Math.max(0, pending.expiresAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [pending, nextPath])
+
+  // One tick a second while a wait is running.
+  useEffect(() => {
+    if (!cooldown) return
+    const timer = window.setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      if (t >= cooldown.until) {
+        setCooldown(null)
+        writeSession(COOLDOWN_KEY, null)
+      }
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldown])
+
   const router = useRouter()
   const { signUp } = useAuth()
 
+  const secondsLeftFor = (address: string, at = now) => {
+    if (!cooldown) return 0
+    if (cooldown.email !== "*" && !same(cooldown.email, address)) return 0
+    return Math.max(0, Math.ceil((cooldown.until - at) / 1000))
+  }
+
+  const startCooldown = (address: string, seconds: number, exact: boolean, local = false) => {
+    const next = { email: address.trim().toLowerCase(), until: Date.now() + seconds * 1000, exact, local }
+    setCooldown(next)
+    setNow(Date.now())
+    writeSession(COOLDOWN_KEY, next)
+  }
+
+  const startThrottleWait = (address: string, error: Parameters<typeof cooldownSeconds>[0]) => {
+    const seconds = cooldownSeconds(error)
+    // A local backoff is not a prediction of when an unclassified quota resets.
+    startCooldown(seconds === null ? "*" : address, seconds ?? DEFAULT_COOLDOWN_SECONDS, seconds !== null)
+  }
+
+  const showCheckStep = (address: string) => {
+    if (!stillOnIntent()) return
+    const intent = makePendingSignup(address, nextPath)
+    setPending(intent)
+    setPassword("")
+    setCode("")
+    setCodeError(null)
+    writeSession(PENDING_KEY, intent)
+    // This wait is a BookLog control, not a promise the mail provider is ready.
+    startCooldown(address, DEFAULT_COOLDOWN_SECONDS, true, true)
+    if (SIGNUP_CODE_ENABLED) setTimeout(() => codeRef.current?.focus(), 50)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (signupInFlight.current) return
-    signupInFlight.current = true
+    if (signupInFlight.current || !stillOnIntent()) return
     setError(null)
+    setNotice(null)
     setMessage(null)
 
+    // First name is required; last name is optional.
+    if (!firstName.trim()) {
+      setFirstNameError(true)
+      firstNameRef.current?.focus()
+      return
+    }
+
+    const address = email.trim()
+    if (secondsLeftFor(address, Date.now()) > 0) return
+
+    // A likely typo stops the submit once, with the suggestion. Keeping the address is one click.
+    const suggested = suggestEmail(address)
+    if (suggested && keptAddress !== address) {
+      setSuggestion(suggested)
+      return
+    }
+
+    signupInFlight.current = true
     setIsLoading(true)
 
     try {
       const { data, error } = await signUp(email, password, { first_name: firstName, last_name: lastName, ...signupConsentMetadata(marketingOptIn), ...signupSourceMetadata(readStoredSource()) })
 
-      if (error) {
-        setError(signupErrorText(error))
-      } else if (data.user && !data.session) {
-        // Email confirmation is on: there is no session until the link in the email is opened.
-        setMessage(authReturnFromLocation() === "/books" ? "Check your email to confirm your account. The link signs you in and takes you straight to your library." : "Check your email to confirm your account. The link signs you in and returns you to BookLog to finish saving your book.")
+      if (!stillOnIntent()) return
+      if (isExistingSignupError(error) || (!error && data.user && !data.session)) {
+        showCheckStep(address)
+      } else if (error) {
+        if (isRateLimited(error)) {
+          startThrottleWait(address, error)
+        } else {
+          setError(signupErrorText(error))
+        }
       } else if (data.user) {
         setMessage("Account created successfully! Redirecting...")
 
@@ -92,7 +269,7 @@ export default function SignupPage() {
         }
 
         setTimeout(() => {
-          router.push(authReturnFromLocation())
+          if (stillOnIntent()) router.push(nextPath)
         }, 1500)
       }
     } catch (err) {
@@ -103,6 +280,104 @@ export default function SignupPage() {
       setIsLoading(false)
     }
   }
+
+  const acceptSuggestion = () => {
+    if (!suggestion) return
+    setEmail(suggestion)
+    setSuggestion(null)
+    emailRef.current?.focus()
+  }
+
+  const keepTyped = () => {
+    setKeptAddress(email.trim())
+    setSuggestion(null)
+  }
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const intent = matchingPendingSignup(pending, nextPath)
+    if (!SIGNUP_CODE_ENABLED || !intent || !stillOnIntent() || pendingAction.current) return
+    const token = parseSignupOtp(code)
+    if (!token) {
+      setCodeError("Enter the eight-digit code from the email.")
+      return
+    }
+    pendingAction.current = "verify"
+    setVerifying(true)
+    setCodeError(null)
+    let verified = false
+    try {
+      const supabase = createClientSupabaseClient()
+      const { data, error } = await supabase.auth.verifyOtp({ email: intent.email, token, type: "email" })
+      if (!stillOnIntent() || !matchingPendingSignup(intent, nextPath)) return
+      if (error || !data.session || !data.user) {
+        setCodeError(codeErrorText(error))
+        return
+      }
+      writeSession(PENDING_KEY, null)
+      writeSession(COOLDOWN_KEY, null)
+      verified = true
+      if (stillOnIntent()) router.push(intent.next)
+    } catch (err) {
+      setCodeError("Something went wrong. Please try again.")
+      console.error(err)
+    } finally {
+      if (!verified) {
+        pendingAction.current = null
+        setVerifying(false)
+      }
+    }
+  }
+
+  const handleResend = async () => {
+    const intent = matchingPendingSignup(pending, nextPath)
+    if (!intent || !stillOnIntent() || pendingAction.current || secondsLeftFor(intent.email, Date.now()) > 0) return
+    setNotice(null)
+    setCodeError(null)
+    pendingAction.current = "resend"
+    setResending(true)
+    try {
+      const supabase = createClientSupabaseClient()
+      const { error } = await supabase.auth.resend({ type: "signup", email: intent.email, options: { emailRedirectTo: callbackUrl(intent.next) } })
+      if (!stillOnIntent() || !matchingPendingSignup(intent, nextPath)) return
+      if (error && !isExistingSignupError(error)) {
+        if (isRateLimited(error)) {
+          startThrottleWait(intent.email, error)
+        } else {
+          setCodeError("We couldn't confirm that an email was sent. Check your inbox or try again later.")
+        }
+        return
+      }
+      setCode("")
+      startCooldown(intent.email, DEFAULT_COOLDOWN_SECONDS, true, true)
+      setNotice("Check your inbox and spam for a BookLog email.")
+    } catch (err) {
+      setCodeError("We couldn't confirm that an email was sent. Check your inbox or try again later.")
+      console.error(err)
+    } finally {
+      pendingAction.current = null
+      setResending(false)
+    }
+  }
+
+  const startAgain = () => {
+    if (pendingAction.current) return
+    writeSession(PENDING_KEY, null)
+    setPending(null)
+    setCode("")
+    setCodeError(null)
+    setNotice(null)
+    setKeptAddress(null)
+    setTimeout(() => {
+      emailRef.current?.focus()
+      emailRef.current?.select()
+    }, 50)
+  }
+
+  const pendingEmail = matchingPendingSignup(pending, nextPath)?.email
+  const formWait = secondsLeftFor(email)
+  const resendWait = pendingEmail ? secondsLeftFor(pendingEmail) : 0
+  const exactWait = cooldown?.exact === true
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center p-4" style={{ background: "var(--bl-faf7f2)", fontFamily: "DM Sans, sans-serif" }}>
@@ -115,60 +390,169 @@ export default function SignupPage() {
 
       {/* Card */}
       <div className="w-full" style={{ maxWidth: "400px", background: "var(--bl-fff)", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "12px", padding: "2rem" }}>
-        <h1 style={{ fontFamily: "Georgia, serif", fontSize: "22px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "4px" }}>Create your account</h1>
-        {nextPath === "/books" ? <p style={{ fontSize: "13px", color: "var(--bl-8a7560)", marginBottom: "1.5rem" }}>Start tracking your reading today</p> : <div className="h-5" />}
+        {pendingEmail ? (
+          <>
+            <h1 style={{ fontFamily: "Georgia, serif", fontSize: "22px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "8px" }}>Check your email</h1>
+            <p style={{ fontSize: "13px", color: "var(--bl-6b5c42)", marginBottom: "4px" }}>Check for a BookLog email at</p>
+            <p data-testid="pending-email" style={{ fontSize: "16px", fontWeight: 600, color: "var(--bl-1a1208)", wordBreak: "break-all", marginBottom: "6px" }}>{pendingEmail}</p>
+            <p style={{ fontSize: "12px", color: "var(--bl-8a7560)", marginBottom: "1.25rem" }}>
+              Not the right email?{" "}
+              <button type="button" onClick={startAgain} disabled={verifying || resending} style={linkButton}>Start again</button>
+            </p>
 
-        <SharedBookContext nextPath={nextPath} />
-
-        {error && (
-          <div style={{ padding: "10px 14px", background: "var(--bl-fdf2f2)", border: "0.5px solid var(--bl-e8c4c4)", color: "var(--bl-a04040)", borderRadius: "7px", fontSize: "13px", marginBottom: "1rem" }}>
-            {error}
-          </div>
-        )}
-        {message && (
-          <div style={{ padding: "10px 14px", background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", color: "var(--bl-7a5530)", borderRadius: "7px", fontSize: "13px", marginBottom: "1rem" }}>
-            {message}
-          </div>
-        )}
-
-        <GoogleSignInButton onError={setError} />
-
-        <form onSubmit={handleSubmit}>
-          {/* First / Last name row */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "1rem" }}>
-            <div>
-              <label htmlFor="first-name" style={labelStyle}>First name (optional)</label>
-              <input id="first-name" name="first-name" type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} style={inputStyle} />
+            <div aria-live="polite">
+              {notice && <div style={noteBox}>{notice}</div>}
+              {codeError && <div role="alert" style={errorBox}>{codeError}</div>}
             </div>
-            <div>
-              <label htmlFor="last-name" style={labelStyle}>Last name (optional)</label>
-              <input id="last-name" name="last-name" type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} style={inputStyle} />
+            {resendWait > 0 && exactWait && (
+              <div role="timer" aria-label={waitText(resendWait, "resend", cooldown?.local)} data-testid="wait-timer" style={noteBox}>{waitText(resendWait, "resend", cooldown?.local)}</div>
+            )}
+
+            {resendWait > 0 && !exactWait && <div role="status" style={noteBox}>{SIGNUP_RATE_LIMIT_TEXT}</div>}
+
+            {SIGNUP_CODE_ENABLED && <form onSubmit={handleVerify}>
+              <div style={{ marginBottom: "1rem" }}>
+                <label htmlFor="signup-code" style={labelStyle}>8-digit code from the email</label>
+                <input
+                  ref={codeRef}
+                  id="signup-code"
+                  name="signup-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={16}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  style={{ ...inputStyle, fontSize: "18px", letterSpacing: "4px", textAlign: "center" }}
+                />
+              </div>
+              <button type="submit" disabled={verifying || resending} style={primaryButton(verifying || resending)}>
+                {verifying ? "Checking..." : "Confirm and continue"}
+              </button>
+            </form>}
+
+            <p style={{ fontSize: "12px", color: "var(--bl-8a7560)", marginTop: "1rem", lineHeight: 1.5 }}>
+              {SIGNUP_CODE_ENABLED ? "You can also open the link in the email." : "If you receive a BookLog email, open its link to confirm your address."} Check spam if you cannot find it.
+            </p>
+            <p style={{ fontSize: "12px", marginTop: "0.75rem" }}>
+              If you already have an account, <Link href={`/login?next=${encodeURIComponent(nextPath)}`} style={{ textDecoration: "underline" }}>log in</Link> or <Link href="/forgot-password" style={{ textDecoration: "underline" }}>reset your password</Link>.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={verifying || resending || resendWait > 0}
+              style={{ width: "100%", marginTop: "0.75rem", padding: "9px", background: "var(--bl-fff)", color: resendWait > 0 ? "var(--bl-a8927a)" : "var(--bl-1a1208)", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: "7px", fontSize: "13px", fontWeight: "500", cursor: resending || resendWait > 0 ? "not-allowed" : "pointer", fontFamily: "DM Sans, sans-serif" }}
+            >
+              {resending ? "Sending..." : resendWait > 0 ? (exactWait ? `Resend email in ${resendWait}s` : "Resend later") : "Resend email"}
+            </button>
+          </>
+        ) : (
+          <>
+            <h1 style={{ fontFamily: "Georgia, serif", fontSize: "22px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "4px" }}>Create your account</h1>
+            {nextPath === "/books" ? <p style={{ fontSize: "13px", color: "var(--bl-8a7560)", marginBottom: "1.5rem" }}>Start tracking your reading today</p> : <div className="h-5" />}
+
+            <SharedBookContext nextPath={nextPath} />
+
+            <div aria-live="polite">
+              {error && <div role="alert" style={errorBox}>{error}</div>}
+              {notice && (
+                <div style={noteBox}>
+                  {notice}{" "}
+                  <Link href={`/login?next=${encodeURIComponent(nextPath)}`} style={{ color: "var(--bl-c17f3e)", fontWeight: 500 }}>Log in</Link>
+                </div>
+              )}
+              {message && <div style={noteBox}>{message}</div>}
             </div>
-          </div>
+            {formWait > 0 && !exactWait && <div role="status" style={noteBox}>{SIGNUP_RATE_LIMIT_TEXT}</div>}
+            {formWait > 0 && exactWait && (
+              <div role="timer" aria-label={waitText(formWait, "signup", cooldown?.local)} data-testid="wait-timer" style={noteBox}>{waitText(formWait, "signup", cooldown?.local)}</div>
+            )}
 
-          <div style={{ marginBottom: "1rem" }}>
-            <label htmlFor="email" style={labelStyle}>Email</label>
-            <input id="email" name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" style={inputStyle} />
-          </div>
+            <GoogleSignInButton onError={setError} prominent />
 
-          <div style={{ marginBottom: "1rem" }}>
-            <label htmlFor="password" style={labelStyle}>Password</label>
-            <input id="password" name="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" style={inputStyle} />
-          </div>
+            <form onSubmit={handleSubmit}>
+              {/* First / Last name row */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "1rem", alignItems: "start" }}>
+                <div>
+                  <label htmlFor="first-name" style={labelStyle}>First name</label>
+                  <input
+                    ref={firstNameRef}
+                    id="first-name"
+                    name="first-name"
+                    type="text"
+                    autoComplete="given-name"
+                    aria-required="true"
+                    aria-invalid={firstNameError || undefined}
+                    aria-describedby={firstNameError ? "first-name-error" : undefined}
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value)
+                      if (firstNameError && e.target.value.trim()) setFirstNameError(false)
+                    }}
+                    style={{ ...inputStyle, ...(firstNameError ? { border: "1px solid var(--bl-a04040)" } : {}) }}
+                  />
+                  {firstNameError && (
+                    <p id="first-name-error" role="alert" style={{ marginTop: "4px", fontSize: "12px", color: "var(--bl-a04040)" }}>{FIRST_NAME_REQUIRED_TEXT}</p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="last-name" style={labelStyle}>Last name (optional)</label>
+                  <input id="last-name" name="last-name" type="text" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} style={inputStyle} />
+                </div>
+              </div>
 
-          <label htmlFor="marketing-opt-in" style={{ display: "flex", alignItems: "flex-start", gap: "10px", padding: "10px 12px", background: "var(--bl-f3ede3)", borderRadius: "7px", fontSize: "13px", lineHeight: 1.45, color: "var(--bl-1a1208)", cursor: "pointer", marginBottom: "1rem" }}>
-            <input id="marketing-opt-in" name="marketing-opt-in" type="checkbox" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ width: "18px", height: "18px", margin: "1px 0 0", flexShrink: 0, accentColor: "var(--bl-c17f3e)" }} />
-            <span><strong style={{ fontWeight: 600 }}>{CONSENT_LEAD}</strong> {CONSENT_REST}</span>
-          </label>
+              <div style={{ marginBottom: "1rem" }}>
+                <label htmlFor="email" style={labelStyle}>Email</label>
+                <input
+                  ref={emailRef}
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    setSuggestion(null)
+                  }}
+                  onBlur={() => {
+                    const s = suggestEmail(email)
+                    if (s && keptAddress !== email.trim()) setSuggestion(s)
+                  }}
+                  aria-describedby={suggestion ? "email-suggestion" : undefined}
+                  placeholder="you@email.com"
+                  style={inputStyle}
+                />
+                {suggestion && (
+                  <div id="email-suggestion" role="status" style={{ marginTop: "6px", fontSize: "12px", color: "var(--bl-6b5c42)", lineHeight: 1.6 }}>
+                    Did you mean <strong style={{ color: "var(--bl-1a1208)", wordBreak: "break-all" }}>{suggestion}</strong>?{" "}
+                    <button type="button" onClick={acceptSuggestion} style={linkButton}>Use this</button>
+                    {" · "}
+                    <button type="button" onClick={keepTyped} style={linkButton}>Keep what I typed</button>
+                  </div>
+                )}
+              </div>
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            style={{ width: "100%", padding: "10px", background: isLoading ? "var(--bl-d4a574)" : "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", border: "none", borderRadius: "7px", fontSize: "13px", fontWeight: "500", cursor: isLoading ? "not-allowed" : "pointer", fontFamily: "DM Sans, sans-serif" }}
-          >
-            {isLoading ? "Creating account..." : "Create account"}
-          </button>
-        </form>
+              <div style={{ marginBottom: "1rem" }}>
+                <label htmlFor="password" style={labelStyle}>Password</label>
+                <input id="password" name="password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" style={inputStyle} />
+              </div>
+
+              <label htmlFor="marketing-opt-in" style={{ display: "flex", alignItems: "flex-start", gap: "10px", padding: "10px 12px", background: "var(--bl-f3ede3)", borderRadius: "7px", fontSize: "13px", lineHeight: 1.45, color: "var(--bl-1a1208)", cursor: "pointer", marginBottom: "1rem" }}>
+                <input id="marketing-opt-in" name="marketing-opt-in" type="checkbox" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ width: "18px", height: "18px", margin: "1px 0 0", flexShrink: 0, accentColor: "var(--bl-c17f3e)" }} />
+                <span><strong style={{ fontWeight: 600 }}>{CONSENT_LEAD}</strong> {CONSENT_REST}</span>
+              </label>
+
+              <button type="submit" disabled={isLoading || formWait > 0} style={primaryButton(isLoading || formWait > 0)}>
+                {isLoading ? "Creating account..." : formWait > 0 ? (exactWait ? `Try again in ${formWait}s` : "Try again later") : "Create account"}
+              </button>
+            </form>
+          </>
+        )}
 
         <p style={{ textAlign: "center", fontSize: "12px", color: "var(--bl-8a7560)", marginTop: "1.25rem" }}>
           Already have an account?{" "}
