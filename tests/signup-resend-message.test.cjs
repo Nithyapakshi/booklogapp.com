@@ -1,10 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs')
 
-test('a rate-limited signup says the email is on its way',async()=>{
+test('a rate-limited signup gives recovery steps without claiming an email was sent',async()=>{
  const {signupErrorText,SIGNUP_RATE_LIMIT_TEXT}=await import('../lib/signup-error.mjs')
  assert.equal(signupErrorText({status:429,code:'over_email_send_rate_limit',message:'email rate limit exceeded'}),SIGNUP_RATE_LIMIT_TEXT)
  assert.equal(signupErrorText({message:'Email rate limit exceeded'}),SIGNUP_RATE_LIMIT_TEXT)
- assert.equal(SIGNUP_RATE_LIMIT_TEXT,'Confirmation email sent. Please check your inbox and spam.')
+ assert.equal(SIGNUP_RATE_LIMIT_TEXT,"We couldn't confirm that an email was sent. Check your inbox and spam for a BookLog confirmation link. If you don't find one, wait a minute and try signing up again.")
  assert.match(SIGNUP_RATE_LIMIT_TEXT,/inbox/)
  assert.match(SIGNUP_RATE_LIMIT_TEXT,/spam/)
 })
