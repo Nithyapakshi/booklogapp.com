@@ -43,7 +43,7 @@ test('the r/indiehackers post link carries the agreed tags',async()=>{
  const {shortLinkRedirects}=await import('../lib/short-links.mjs')
  const m=Object.fromEntries(shortLinkRedirects().map(x=>[x.source,x.destination]))
  assert.equal(m['/go/indiehackers'],'/home?utm_source=indiehackers&utm_medium=indiehackers&utm_campaign=ih_post1')
- for(const c of ['cosylondon','sbcabudhabi','readakitaab','mumbaibookies','kitaabclub','sbcdubai','100pageclub','brokebibliophiles','onthesamepage','feministbookclub','bookshelffriends','wellreadsistas'])assert.equal(m['/go/'+c],`/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=${c}`)
+ for(const c of ['cosylondon','sbcabudhabi','readakitaab','mumbaibookies','kitaabclub','sbcdubai','100pageclub','brokebibliophiles','onthesamepage','feministbookclub','bookshelffriends','wellreadsistas','papercutsbookclub','queergirlsbookclub','mochagirlsread'])assert.equal(m['/go/'+c],`/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=${c}`)
  assert.equal(m['/go/producthunt'],'/home?utm_source=producthunt&utm_medium=launch&utm_campaign=ph_launch')
 })
 
