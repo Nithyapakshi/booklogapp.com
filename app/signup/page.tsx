@@ -76,7 +76,7 @@ type Cooldown = { email: string; until: number; exact: boolean; local?: boolean 
 type PendingSignup = ReturnType<typeof makePendingSignup>
 // Enable only where the active confirmation email has a verified code and link.
 const SIGNUP_CODE_ENABLED = process.env.NEXT_PUBLIC_BOOKLOG_SIGNUP_CODE === "true"
-// Preview deployments only: a hidden box that stops a filled-in submit before Supabase is called.
+// Vercel preview and production builds: a hidden box that stops a filled-in submit before Supabase is called.
 const HONEYPOT_ON = honeypotEnabled(process.env.NEXT_PUBLIC_VERCEL_ENV)
 
 function readSession<T>(key: string): T | null {
@@ -228,7 +228,7 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
     setNotice(null)
     setMessage(null)
 
-    // Honeypot (preview only): filled in means stop here. Nothing goes to Supabase, so no account
+    // Honeypot: filled in means stop here. Nothing goes to Supabase, so no account
     // and no email. The box is cleared so a reader caught by mistake can just submit again.
     if (HONEYPOT_ON && honeypotRef.current && honeypotTripped(honeypotRef.current.value)) {
       honeypotRef.current.value = ""

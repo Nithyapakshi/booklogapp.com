@@ -1,10 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs')
 const page=()=>fs.readFileSync(__dirname+'/../app/signup/page.tsx','utf8')
 
-test('honeypot is on for Vercel previews only',async()=>{
+test('honeypot is on for Vercel preview and production builds, off elsewhere',async()=>{
  const {honeypotEnabled}=await import('../lib/signup-honeypot.mjs')
- assert.equal(honeypotEnabled('preview'),true)
- for(const v of ['production','development','',undefined,null,'Preview']) assert.equal(honeypotEnabled(v),false,String(v))
+ for(const v of ['preview','production']) assert.equal(honeypotEnabled(v),true,v)
+ for(const v of ['development','',undefined,null,'Preview','Production']) assert.equal(honeypotEnabled(v),false,String(v))
 })
 
 test('any content trips it, empty does not',async()=>{
