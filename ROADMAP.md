@@ -2,13 +2,13 @@
 
 Synced from the canonical [BookLog roadmap](https://docs.google.com/document/d/1zfv9pcx0q24nD5AR_fSGH3q-RNXN3l3sNcoXgZyyPfo/edit).
 
-Last synced: 9 December 2026 (account deletion live, #128; previous sync 8 Dec: Adam's feedback points 1 to 5 live, #115 and #116; date-precision migration applied; one-row data fix done; previous sync 1 Dec: comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
+Last synced: 21 December 2026, Sign up row only (signup hidden field live, #140; the Doc's other changes since 9 Dec are not copied here yet; previous sync 9 Dec: account deletion live, #128; previous sync 8 Dec: Adam's feedback points 1 to 5 live, #115 and #116; date-precision migration applied; one-row data fix done; previous sync 1 Dec: comparison pages live, #112; search growth plan; hero release #111, organiser demo libraries, Reddit and personal network rows, short links for the LinkedIn post and WhatsApp message; full row-by-row alignment with the Doc; PWA back to planned). This is the reviewer-readable copy. Keep it aligned with the Google Doc in the same change whenever roadmap content or status changes. The Google Doc remains the canonical feature table. No automated sync is installed.
 
 BookLog
 
 User Stories & Product Roadmap
 
-booklogapp.com  ·  Last updated: 8 December 2026
+booklogapp.com  ·  Last updated: 21 December 2026
 
 ## Part 1 — Live Features
 
@@ -16,7 +16,7 @@ booklogapp.com  ·  Last updated: 8 December 2026
 
 | Feature | Description | Status | Notes |
 | --- | --- | --- | --- |
-| Sign up | Create an account with email and one password; names optional | ✅  DONE |  |
+| Sign up | Create an account with email and one password; names optional | ✅  DONE | Live 21 Dec (#140): a hidden field on the email form stops a filled-in signup before any account or email is created. Browser form only; direct calls to the sign-in service are not covered, and hits are not counted. |
 | Log in | Sign in securely; reading data loads automatically on login | ✅  DONE |  |
 | Sign out | Securely log out from the navigation bar | ✅  DONE | 27 Nov (#104): Sign out in Settings on phones now goes to the login page; signing out clears saved account details from the device. |
 | Delete account | Readers delete their own account and everything in it from Settings | ✅  DONE | Live 9 Dec (#128). Settings › Your data, type DELETE. Removes books, notes, profile, shares, email choices and feedback, then the login; shared pages stop showing at once. Usage records kept without the person. Never shown on demo libraries. |
