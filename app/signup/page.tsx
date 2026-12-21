@@ -25,6 +25,7 @@ import {
 import { suggestEmail } from "@/lib/email-typo.mjs"
 import { makePendingSignup, matchingPendingSignup, PENDING_SIGNUP_KEY } from "@/lib/signup-pending.mjs"
 import { readStoredSource, signupSourceMetadata } from "@/lib/signup-source"
+import { HONEYPOT_FIELD, HONEYPOT_STOP_TEXT, honeypotEnabled, honeypotTripped } from "@/lib/signup-honeypot.mjs"
 
 function BookLogLogo({ size = 22 }: { size?: number }) {
   return (
@@ -75,6 +76,8 @@ type Cooldown = { email: string; until: number; exact: boolean; local?: boolean 
 type PendingSignup = ReturnType<typeof makePendingSignup>
 // Enable only where the active confirmation email has a verified code and link.
 const SIGNUP_CODE_ENABLED = process.env.NEXT_PUBLIC_BOOKLOG_SIGNUP_CODE === "true"
+// Vercel preview and production builds: a hidden box that stops a filled-in submit before Supabase is called.
+const HONEYPOT_ON = honeypotEnabled(process.env.NEXT_PUBLIC_VERCEL_ENV)
 
 function readSession<T>(key: string): T | null {
   try {
@@ -137,6 +140,8 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
   const firstNameRef = useRef<HTMLInputElement>(null)
   const [firstNameError, setFirstNameError] = useState(false)
   const codeRef = useRef<HTMLInputElement>(null)
+  // Read from the box at submit time, never kept in state or logged.
+  const honeypotRef = useRef<HTMLInputElement>(null)
 
   const stillOnIntent = () => active.current && authReturnFromLocation() === nextPath
 
@@ -222,6 +227,14 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
     setError(null)
     setNotice(null)
     setMessage(null)
+
+    // Honeypot: filled in means stop here. Nothing goes to Supabase, so no account
+    // and no email. The box is cleared so a reader caught by mistake can just submit again.
+    if (HONEYPOT_ON && honeypotRef.current && honeypotTripped(honeypotRef.current.value)) {
+      honeypotRef.current.value = ""
+      setError(HONEYPOT_STOP_TEXT)
+      return
+    }
 
     // First name is required; last name is optional.
     if (!firstName.trim()) {
@@ -546,6 +559,29 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
                 <input id="marketing-opt-in" name="marketing-opt-in" type="checkbox" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ width: "18px", height: "18px", margin: "1px 0 0", flexShrink: 0, accentColor: "var(--bl-c17f3e)" }} />
                 <span><strong style={{ fontWeight: 600 }}>{CONSENT_LEAD}</strong> {CONSENT_REST}</span>
               </label>
+
+              {HONEYPOT_ON && (
+                <div
+                  aria-hidden="true"
+                  inert
+                  data-testid="signup-honeypot"
+                  style={{ position: "absolute", left: "-10000px", top: "auto", width: "1px", height: "1px", overflow: "hidden" }}
+                >
+                  <input
+                    ref={honeypotRef}
+                    id={HONEYPOT_FIELD}
+                    name={HONEYPOT_FIELD}
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    defaultValue=""
+                    data-1p-ignore="true"
+                    data-lpignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
+                  />
+                </div>
+              )}
 
               <button type="submit" disabled={isLoading || formWait > 0} style={primaryButton(isLoading || formWait > 0)}>
                 {isLoading ? "Creating account..." : formWait > 0 ? (exactWait ? `Try again in ${formWait}s` : "Try again later") : "Create account"}
