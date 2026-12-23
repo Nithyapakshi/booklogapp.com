@@ -97,7 +97,6 @@ Current state: **176 tests, 175 pass.** The 1 failure is the pre-existing signup
 - Same-spirit AI gradient: re-test after the #39 pipeline hardening; plan + cost baseline go to him before any paid run (Anthropic cap $15/mo)
 - Month/year date standardization across all date entry points (parked)
 - Next in the roadmap order: single-book sharing, then import; Stats tab after the AI work
-- Cleanup PR for legacy debug routes (old `app/auth-*`, `app/basic-*`, `app/dashboard-*`, `app/books-direct` pages and `app/api/check-*`/`debug` endpoints)
 - LinkedIn build-in-public post awaiting his critique
 
 **Branch map:** `main` + 6 branches with the open PRs above + 6 `test/*` fixture branches used by the AI-rec pipeline tests (keep). Old `revival/*` working branches were deleted 21 Oct 2026 after verifying their content was fully merged.
@@ -107,7 +106,6 @@ Current state: **176 tests, 175 pass.** The 1 failure is the pre-existing signup
 - **Google Books flakiness:** returns 503s/empty results regularly. The app retries, fails fast, and falls back to Open Library. Its daily quota can be exhausted by heavy testing.
 - **The browser Google Books key is referrer-locked** to booklogapp.com, so local dev search fails unless you use a separate dev key.
 - **Anthropic monthly cap ($15)** pauses Discover/Ask AI when hit.
-- Repo still contains legacy debug pages/routes (see cleanup item above) — ignore them; they are not linked from the app.
 - The pre-existing signup-metadata test failure (above) — don't "fix" it by deleting the test; it pins a real gap.
 
 ## Links
