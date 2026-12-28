@@ -6,6 +6,9 @@ import { useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { GoogleSignInButton } from "@/components/google-sign-in-button"
+import { GuestBookContext } from "@/components/guest-book-context"
+import { guestNonceFromReturn, rememberGuestEmail } from "@/lib/guest-save"
+import { LoginCodeOption } from "@/components/login-code"
 
 function BookLogLogo({ size = 22 }: { size?: number }) {
   return (
@@ -23,9 +26,13 @@ export default function LoginPage() {
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null)
+  const [openCodeFor, setOpenCodeFor] = useState<{ email: string } | null>(null)
 
   const searchParams = useSearchParams()
   const redirectPath = safeAuthReturn(searchParams.get("next"))
+  // Find-a-book-first: keep the chosen book in view, and finish its save only on this address's account.
+  const guestNonce = guestNonceFromReturn(redirectPath)
   // Set by Settings > Delete account after the account is gone.
   const accountDeleted = searchParams.get("deleted") === "1"
 
@@ -33,7 +40,9 @@ export default function LoginPage() {
     e.preventDefault()
     setStatus("Logging in...")
     setError(null)
+    setConfirmationEmail(null)
     setIsLoading(true)
+    if (guestNonce) rememberGuestEmail(guestNonce, email)
 
     try {
       const { createClient } = await import("@supabase/supabase-js")
@@ -60,14 +69,17 @@ export default function LoginPage() {
 
       if (error) {
         const code = (error as { code?: string }).code
-        setError(
-          code === "email_not_confirmed" || /email not confirmed/i.test(error.message)
-            ? "Please check your inbox and spam, and click the link to confirm your email."
-            : (typeof (error as { status?: number }).status === "number" && (error as { status?: number }).status! >= 500) ||
-                /timed out|failed to fetch|network/i.test(error.message)
+        if (code === "email_not_confirmed" || /email not confirmed/i.test(error.message)) {
+          setConfirmationEmail(email)
+          setStatus(null)
+        } else {
+          setError(
+            (typeof (error as { status?: number }).status === "number" && (error as { status?: number }).status! >= 500) ||
+              /timed out|failed to fetch|network/i.test(error.message)
               ? "The connection to the server timed out. Please try again."
               : `Login error: ${error.message}`,
-        )
+          )
+        }
         setIsLoading(false)
         return
       }
@@ -106,7 +118,13 @@ export default function LoginPage() {
             {error}
           </div>
         )}
-        {accountDeleted && !status && !error && (
+        {confirmationEmail && !error && (
+          <div style={{ padding: "10px 14px", background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", borderRadius: "7px", marginBottom: "1rem" }}>
+            <p role="alert" style={{ margin: "0 0 6px", fontSize: "13px" }}>Your email is not confirmed yet. Use an eight-digit email code to confirm it and log in. You can also use the confirmation link in your email.</p>
+            <button type="button" aria-controls="login-code" onClick={() => { setOpenCodeFor({ email: confirmationEmail }); setConfirmationEmail(null) }} style={{ background: "none", border: 0, padding: 0, minHeight: 44, color: "var(--bl-c17f3e)", fontSize: "13px", fontWeight: 600, textDecoration: "underline", cursor: "pointer" }}>Continue with an 8-digit code</button>
+          </div>
+        )}
+        {accountDeleted && !status && !error && !confirmationEmail && (
           <div role="status" style={{ padding: "10px 14px", background: "var(--bl-f5ede0)", border: "0.5px solid var(--bl-e0c9a8)", color: "var(--bl-7a5530)", borderRadius: "7px", fontSize: "13px", marginBottom: "1rem" }}>
             Your account and everything in it have been deleted.
           </div>
@@ -117,6 +135,7 @@ export default function LoginPage() {
           </div>
         )}
 
+        {guestNonce && <GuestBookContext nextPath={redirectPath} />}
         <GoogleSignInButton onError={setError} />
 
         <form onSubmit={handleLogin}>
@@ -160,9 +179,12 @@ export default function LoginPage() {
             disabled={isLoading}
             style={{ width: "100%", padding: "10px", background: isLoading ? "var(--bl-d4a574)" : "var(--bl-c17f3e)", color: "var(--bl-primary-ink)", border: "none", borderRadius: "7px", fontSize: "13px", fontWeight: "500", cursor: isLoading ? "not-allowed" : "pointer", fontFamily: "DM Sans, sans-serif" }}
           >
-            {isLoading ? "Logging in..." : "Log in"}
+            {isLoading ? "Logging in..." : "Log in with password"}
           </button>
         </form>
+
+        {/* For readers who signed up with a code and have no password. Password and Google above are unchanged. */}
+        <LoginCodeOption initialEmail={email} redirectPath={redirectPath} guestNonce={guestNonce} openFor={openCodeFor} />
 
         <p style={{ textAlign: "center", fontSize: "12px", color: "var(--bl-8a7560)", marginTop: "1.25rem" }}>
           Don't have an account?{" "}

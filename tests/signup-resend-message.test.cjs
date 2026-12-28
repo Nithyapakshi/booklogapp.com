@@ -29,6 +29,7 @@ test('the signup page uses it and shows the address back for checking',()=>{
 test('login shows a polite message for an unconfirmed email and keeps other errors',()=>{
  const s=fs.readFileSync(__dirname+'/../app/login/page.tsx','utf8')
  assert.match(s,/email_not_confirmed/)
- assert.match(s,/Please check your inbox and spam, and click the link to confirm your email\./)
+ assert.match(s,/Use an eight-digit email code to confirm it and log in\./)
+ assert.match(s,/You can also use the confirmation link in your email\./)
  assert.match(s,/`Login error: \$\{error\.message\}`/)
 })

@@ -41,6 +41,7 @@ import { CollectionSharePopup } from "@/components/collection-share-popup"
 import { FULL_LIBRARY, type ShareSource } from "@/lib/collection-share"
 import { DiscoverRowView, TopPickCard } from "@/components/discover-carousel"
 import { FirstRunSurvey } from "@/components/first-run-survey"
+import { GuestWelcome } from "@/components/guest-name-prompt"
 import { EmailPreferencePrompt } from "@/components/email-preference-prompt"
 import { parsePreference, promptToShow, surveyShowsEmailChoice, type MarketingPreference, type PromptVariant } from "@/lib/marketing-consent"
 import { StatsTab } from "@/components/stats-tab"
@@ -695,6 +696,11 @@ function BooksLibraryContent() {
   const libraryEmpty = showFirstBookPrompt({ loading, loadError, bookCount: Object.values(books).flat().length })
   const searchParams = useSearchParams()
   const requestedBookId = searchParams.get("book")
+  // Arrived from a find-a-book-first save (/books?show=<id>&welcome=guest): show the success line and the
+  // optional name box, and hold the welcome survey and email card until a later visit. Latched for this page load.
+  const guestWelcomeRef = React.useRef(false)
+  if (searchParams.get("welcome") === "guest") guestWelcomeRef.current = true
+  const guestWelcome = guestWelcomeRef.current
   const [linkedBookId, setLinkedBookId] = useState<string | null>(null)
   useEffect(() => {
     setLinkedBookId(requestedBookId)
@@ -815,6 +821,7 @@ function BooksLibraryContent() {
   }, [user])
   useEffect(() => {
     if (surveyAskedRef.current || surveyEvents === null || isDemo !== false) return
+    if (guestWelcomeRef.current) return
     if (sidebarTab === "my-books" && isSurveyEligibleUser(user?.created_at) && shouldShowSurvey(surveyEvents)) { surveyAskedRef.current = true; setSurveyOpen(true) }
   }, [surveyEvents, sidebarTab, isDemo])
 
@@ -832,6 +839,7 @@ function BooksLibraryContent() {
   }, [user])
   useEffect(() => {
     if (emailPromptAskedRef.current) return
+    if (guestWelcomeRef.current) return
     const surveyWillShow = surveyEvents !== null && isSurveyEligibleUser(user?.created_at) && shouldShowSurvey(surveyEvents)
     const variant = promptToShow({
       pref: marketingPref, user, onMyBooks: sidebarTab === "my-books",
@@ -1127,6 +1135,7 @@ function BooksLibraryContent() {
           {sidebarTab === "my-books" && (
             <>
               {isDemo === true && <DemoBanner />}
+              {guestWelcome && user && <GuestWelcome user={user} />}
               <div className="mb-5">
                 <BookSearch onAdded={openAddedBook} />
               </div>

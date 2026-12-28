@@ -2,8 +2,11 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const page = fs.readFileSync('app/home/page.tsx','utf8'), css = fs.readFileSync('app/home/home.module.css','utf8')
 test('approved editorial copy and only account, Goodreads-page and privacy links remain', () => {
  for(const copy of ['Remember more of what you read.','A bookshelf worth sharing.','Find a book that fits your mood.','Start your reading log for free']) assert.ok(page.includes(copy))
- for(const forbidden of ['Your reading log, in one place.','Handpicked by you.','Ideas for your next read.','WhatsApp','Queued','<button']) assert.equal(page.includes(forbidden),false,forbidden)
+ for(const forbidden of ['Your reading log, in one place.','Handpicked by you.','Ideas for your next read.','WhatsApp','Queued']) assert.equal(page.includes(forbidden),false,forbidden)
  assert.deepEqual([...page.matchAll(/href="([^"]+)"/g)].map(x=>x[1]),['/login','/signup','/signup','/goodreads-alternative','/goodreads-alternative','/privacy'])
+ // Find a book first (22 Dec 2026): one GET search form to /home/find is the only button on the page.
+ assert.equal((page.match(/<button/g)||[]).length,1)
+ assert.ok(page.includes('action="/home/find" method="get"'))
  assert.ok(page.includes('Moving from Goodreads? Bring your books with you'))
  assert.equal((page.match(/<h1 /g)||[]).length,1)
 })

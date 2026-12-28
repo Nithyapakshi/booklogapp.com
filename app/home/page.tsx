@@ -73,7 +73,16 @@ export default function HomePage() {
           </div>
           <div>
             <p className={styles.support}>A place for your reading list, your thoughts on every book, and ideas for what to read next.</p>
-            <Link href="/signup" className={styles.cta}>Start your reading log for free</Link>
+            {/* Find a book first: a plain GET form, so it works before any script loads. */}
+            <form action="/home/find" method="get" role="search" className={styles.find}>
+              <label htmlFor="home-find" className={styles.findLabel}>Find a book by title or author</label>
+              <div className={styles.findRow}>
+                <input id="home-find" name="q" type="search" required minLength={2} maxLength={200} placeholder="Try Jane Eyre" autoComplete="off" className={styles.findInput} />
+                <button type="submit" className={styles.cta}>Find a book</button>
+              </div>
+              <p className={styles.findHint}>No account needed to look.</p>
+            </form>
+            <p className={styles.switch}><Link href="/signup">Start your reading log for free</Link></p>
             <p className={styles.switch}><Link href="/goodreads-alternative">Moving from Goodreads? Bring your books with you</Link></p>
             <p className={styles.descriptor}>Book tracker · Reading log · Recommendations</p>
           </div>

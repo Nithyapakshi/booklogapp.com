@@ -1,6 +1,8 @@
 "use client"
 
 import { SharedBookContext } from "@/components/shared-book-context"
+import { GuestBookContext } from "@/components/guest-book-context"
+import { guestNonceFromReturn, rememberGuestEmail } from "@/lib/guest-save"
 import { authReturnFromLocation, callbackUrl, safeAuthReturn } from "@/lib/auth-return"
 import type React from "react"
 import Link from "next/link"
@@ -104,17 +106,25 @@ export default function SignupPage() {
 function SignupRoute() {
   const search = useSearchParams()
   const nextPath = safeAuthReturn(search.get("next"))
-  return <SignupPageForIntent key={nextPath} nextPath={nextPath} />
+  // Set by the auth callback when Google sign-in was cancelled or failed during find-a-book-first.
+  const googleFailed = search.get("google") === "failed"
+  return <SignupPageForIntent key={nextPath} nextPath={nextPath} googleFailed={googleFailed} />
 }
 
-function SignupPageForIntent({ nextPath }: { nextPath: string }) {
+function SignupPageForIntent({ nextPath, googleFailed = false }: { nextPath: string; googleFailed?: boolean }) {
+  // Find-a-book-first: one email field and a password, no name (asked after the first save, on My Books).
+  const guestNonce = guestNonceFromReturn(nextPath)
+  const guest = guestNonce !== null
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   // Unticked by default: a pre-ticked box is not valid consent.
   const [marketingOptIn, setMarketingOptIn] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Find-a-book-first: two buttons first (Google, email). The email step asks for the address only and
+  // signs the reader in with the eight-digit code, so a new reader never sets a password here.
+  const [emailStep, setEmailStep] = useState(false)
+  const [error, setError] = useState<string | null>(guest && googleFailed ? "Google sign-in did not finish. Nothing was saved. Try again or use email." : null)
   const [notice, setNotice] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const signupInFlight = useRef(false)
@@ -236,11 +246,13 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
       return
     }
 
-    // First name is required; last name is optional.
+    // First name is required; last name is optional. Find-a-book-first asks for it after the save instead.
     if (!firstName.trim()) {
-      setFirstNameError(true)
-      firstNameRef.current?.focus()
-      return
+      if (!guest) {
+        setFirstNameError(true)
+        firstNameRef.current?.focus()
+        return
+      }
     }
 
     const address = email.trim()
@@ -253,8 +265,34 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
       return
     }
 
+    // The save request finishes only on the account with this address.
+    if (guest) rememberGuestEmail(guestNonce, address)
+
     signupInFlight.current = true
     setIsLoading(true)
+
+    if (guest) {
+      try {
+        // New address: creates the account (metadata gives the consent choice and source, as in signup).
+        // Existing address: signs that reader into their own account. Their password is not touched.
+        const supabase = createClientSupabaseClient()
+        const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true, emailRedirectTo: callbackUrl(nextPath), data: { ...signupConsentMetadata(marketingOptIn), ...signupSourceMetadata(readStoredSource()) } } })
+        if (!stillOnIntent()) return
+        if (error) {
+          if (isRateLimited(error)) startThrottleWait(address, error)
+          else setError(signupErrorText(error))
+        } else {
+          showCheckStep(address)
+        }
+      } catch (err) {
+        setError("An unexpected error occurred")
+        console.error(err)
+      } finally {
+        signupInFlight.current = false
+        setIsLoading(false)
+      }
+      return
+    }
 
     try {
       const { data, error } = await signUp(email, password, { first_name: firstName, last_name: lastName, ...signupConsentMetadata(marketingOptIn), ...signupSourceMetadata(readStoredSource()) })
@@ -351,7 +389,9 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
     setResending(true)
     try {
       const supabase = createClientSupabaseClient()
-      const { error } = await supabase.auth.resend({ type: "signup", email: intent.email, options: { emailRedirectTo: callbackUrl(intent.next) } })
+      const { error } = guest
+        ? await supabase.auth.signInWithOtp({ email: intent.email, options: { shouldCreateUser: true, emailRedirectTo: callbackUrl(intent.next) } })
+        : await supabase.auth.resend({ type: "signup", email: intent.email, options: { emailRedirectTo: callbackUrl(intent.next) } })
       if (!stillOnIntent() || !matchingPendingSignup(intent, nextPath)) return
       if (error && !isExistingSignupError(error)) {
         if (isRateLimited(error)) {
@@ -406,6 +446,7 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
         {pendingEmail ? (
           <>
             <h1 style={{ fontFamily: "Georgia, serif", fontSize: "22px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "8px" }}>Check your email</h1>
+            {guest && <GuestBookContext nextPath={nextPath} waiting />}
             <p style={{ fontSize: "13px", color: "var(--bl-6b5c42)", marginBottom: "4px" }}>Check for a BookLog email at</p>
             <p data-testid="pending-email" style={{ fontSize: "16px", fontWeight: 600, color: "var(--bl-1a1208)", wordBreak: "break-all", marginBottom: "6px" }}>{pendingEmail}</p>
             <p style={{ fontSize: "12px", color: "var(--bl-8a7560)", marginBottom: "1.25rem" }}>
@@ -440,7 +481,7 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
                 />
               </div>
               <button type="submit" disabled={verifying || resending} style={primaryButton(verifying || resending)}>
-                {verifying ? "Checking..." : "Confirm and continue"}
+                {verifying ? "Checking..." : guest ? "Confirm and save my book" : "Confirm and continue"}
               </button>
             </form>}
 
@@ -462,10 +503,10 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
           </>
         ) : (
           <>
-            <h1 style={{ fontFamily: "Georgia, serif", fontSize: "22px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "4px" }}>Create your account</h1>
+            <h1 style={{ fontFamily: "Georgia, serif", fontSize: "22px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "4px" }}>{guest ? "Keep it on your free shelf" : "Create your account"}</h1>
             {nextPath === "/books" ? <p style={{ fontSize: "13px", color: "var(--bl-8a7560)", marginBottom: "1.5rem" }}>Start tracking your reading today</p> : <div className="h-5" />}
 
-            <SharedBookContext nextPath={nextPath} />
+            {guest ? <GuestBookContext nextPath={nextPath} /> : <SharedBookContext nextPath={nextPath} />}
 
             <div aria-live="polite">
               {error && <div role="alert" style={errorBox}>{error}</div>}
@@ -482,10 +523,20 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
               <div role="timer" aria-label={waitText(formWait, "signup", cooldown?.local)} data-testid="wait-timer" style={noteBox}>{waitText(formWait, "signup", cooldown?.local)}</div>
             )}
 
-            <GoogleSignInButton onError={setError} prominent />
+            {guest && !emailStep ? (
+              <div data-testid="guest-gate">
+                <GoogleSignInButton onError={setError} prominent />
+                <button type="button" onClick={() => { setError(null); setEmailStep(true); setTimeout(() => emailRef.current?.focus(), 50) }} style={{ ...primaryButton(false), background: "var(--bl-fff)", color: "var(--bl-1a1208)", border: "1px solid var(--bl-d4c5a9)", marginTop: "10px" }}>
+                  Continue with email
+                </button>
+              </div>
+            ) : (<>
+            {!guest && <GoogleSignInButton onError={setError} prominent />}
 
+            {guest && <button type="button" onClick={() => { setError(null); setEmailStep(false) }} style={{ ...linkButton, marginBottom: "12px" }}>&larr; Other ways to continue</button>}
             <form onSubmit={handleSubmit}>
               {/* First / Last name row */}
+              {!guest && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "1rem", alignItems: "start" }}>
                 <div>
                   <label htmlFor="first-name" style={labelStyle}>First name</label>
@@ -514,6 +565,7 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
                   <input id="last-name" name="last-name" type="text" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} style={inputStyle} />
                 </div>
               </div>
+              )}
 
               <div style={{ marginBottom: "1rem" }}>
                 <label htmlFor="email" style={labelStyle}>Email</label>
@@ -550,10 +602,11 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
                 )}
               </div>
 
-              <div style={{ marginBottom: "1rem" }}>
+              {!guest && <div style={{ marginBottom: "1rem" }}>
                 <label htmlFor="password" style={labelStyle}>Password</label>
                 <input id="password" name="password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" style={inputStyle} />
-              </div>
+              </div>}
+              {guest && <p style={{ fontSize: "12px", color: "var(--bl-6b5c42)", margin: "-4px 0 1rem", lineHeight: 1.45 }}>We will email you an eight-digit code. No password needed.</p>}
 
               <label htmlFor="marketing-opt-in" style={{ display: "flex", alignItems: "flex-start", gap: "10px", padding: "10px 12px", background: "var(--bl-f3ede3)", borderRadius: "7px", fontSize: "13px", lineHeight: 1.45, color: "var(--bl-1a1208)", cursor: "pointer", marginBottom: "1rem" }}>
                 <input id="marketing-opt-in" name="marketing-opt-in" type="checkbox" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} style={{ width: "18px", height: "18px", margin: "1px 0 0", flexShrink: 0, accentColor: "var(--bl-c17f3e)" }} />
@@ -584,16 +637,17 @@ function SignupPageForIntent({ nextPath }: { nextPath: string }) {
               )}
 
               <button type="submit" disabled={isLoading || formWait > 0} style={primaryButton(isLoading || formWait > 0)}>
-                {isLoading ? "Creating account..." : formWait > 0 ? (exactWait ? `Try again in ${formWait}s` : "Try again later") : "Create account"}
+                {isLoading ? (guest ? "Sending..." : "Creating account...") : formWait > 0 ? (exactWait ? `Try again in ${formWait}s` : "Try again later") : guest ? "Send my code" : "Create account"}
               </button>
             </form>
+            </>)}
           </>
         )}
 
         <p style={{ textAlign: "center", fontSize: "12px", color: "var(--bl-8a7560)", marginTop: "1.25rem" }}>
-          Already have an account?{" "}
+          {guest ? "Have a BookLog password?" : "Already have an account?"}{" "}
           <Link href={`/login?next=${encodeURIComponent(nextPath)}`} style={{ color: "var(--bl-c17f3e)", textDecoration: "none", fontWeight: "500" }}>
-            Log in
+            {guest ? "Log in and save" : "Log in"}
           </Link>
         </p>
         <p style={{ textAlign: "center", marginTop: "18px", fontSize: "12px" }}><Link href="/privacy" style={{ color: "var(--bl-6b5c42)" }}>Privacy</Link></p>
