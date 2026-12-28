@@ -123,10 +123,24 @@ async function fetchWithRetry(url: string, attempts = 2): Promise<Response> {
   return last as Response
 }
 
+// A search work's cover can belong to a different book. For guest discovery, use only
+// the cover of a matching edition returned for that work. With no match, show the placeholder.
+function openLibraryCover(doc: { title: string; cover_i?: unknown; editions?: { docs?: unknown } }, editionOnly: boolean): string {
+  const normalize = (title: string) => title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+  const candidates = Array.isArray(doc.editions?.docs) ? doc.editions.docs : []
+  const match = editionOnly ? candidates.find(e =>
+    typeof e?.title === "string" && normalize(e.title) === normalize(doc.title) &&
+    typeof e.key === "string" && /^\/books\/OL\d+M$/.test(e.key) && Number.isSafeInteger(e.cover_i) && e.cover_i > 0,
+  ) : null
+  const id = editionOnly ? match?.cover_i : doc.cover_i
+  return Number.isSafeInteger(id) && Number(id) > 0 ? `https://covers.openlibrary.org/b/id/${id}-M.jpg` : ""
+}
+
 // Free fallback used only when Google Books keeps failing: Open Library free-text search.
-async function openLibrarySearch(query: string): Promise<BookSearchResult[]> {
+async function openLibrarySearch(query: string, editionOnly: boolean): Promise<BookSearchResult[]> {
   try {
-    const u = new URLSearchParams({ q: query, limit: "20", language: "eng", fields: "key,title,author_name,cover_i,first_publish_year,subject" })
+    const fields = "key,title,author_name,cover_i,first_publish_year,subject" + (editionOnly ? ",editions,editions.key,editions.title,editions.cover_i" : "")
+    const u = new URLSearchParams({ q: query, limit: "20", language: "eng", fields })
     const res = await fetch(`https://openlibrary.org/search.json?${u}`, { cache: "no-store", signal: AbortSignal.timeout(10000) })
     if (!res.ok) return []
     const data = await res.json()
@@ -136,7 +150,7 @@ async function openLibrarySearch(query: string): Promise<BookSearchResult[]> {
         id: `ol:${d.key}`,
         title: String(d.title),
         author: d.author_name.join(", "),
-        cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "",
+        cover: openLibraryCover(d, editionOnly),
         description: "",
         publishedYear: d.first_publish_year ? Number(d.first_publish_year) : undefined,
         genre: normaliseGenre(Array.isArray(d.subject) ? d.subject.slice(0, 1) : undefined),
@@ -150,8 +164,13 @@ export async function searchBooks(query: string, apiKey = process.env.NEXT_PUBLI
   return rankSearchResults(query, await searchBooksRaw(query, apiKey))
 }
 
+export async function searchGuestBooks(query: string): Promise<BookSearchResult[]> {
+  if (!query.trim()) return []
+  return rankSearchResults(query, await searchBooksRaw(query, undefined, true))
+}
+
 // Unranked Google Books results. Used where the caller does its own (fuzzy) matching.
-export async function searchBooksRaw(query: string, apiKey = process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY): Promise<BookSearchResult[]> {
+export async function searchBooksRaw(query: string, apiKey = process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY, editionOnly = false): Promise<BookSearchResult[]> {
   if (!query.trim()) return []
   try {
     if (googleDown()) throw new Error(CIRCUIT_OPEN_ERROR)
@@ -185,7 +204,7 @@ export async function searchBooksRaw(query: string, apiKey = process.env.NEXT_PU
     if (!(error instanceof Error && error.message === CIRCUIT_OPEN_ERROR)) {
       googleDownUntil = Date.now() + 5 * 60 * 1000
     }
-    const fallback = await openLibrarySearch(query)
+    const fallback = await openLibrarySearch(query, editionOnly)
     if (fallback.length) return fallback
     throw error instanceof Error ? error : new Error("Book search failed")
   }
