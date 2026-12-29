@@ -7,6 +7,7 @@ export const AI_MAX_EXCLUDE_ITEM_CHARS = 120
 export const AI_MAX_TOKENS_SMALL = 1024     // up to 5 books
 export const AI_MAX_TOKENS_LARGE = 4096     // 6 to 15 books
 export const AI_MAX_RETRIES = 1             // the SDK may send each call at most twice in total
+export const GUEST_AI_MAX_CALLS = 3         // signed-out Ask AI: requests per device per UTC day (supabase/migrations/20261229_guest_ai.sql)
 
 // The request exactly as typed, or null when it is empty or longer than the cap.
 export function checkQuery(query: unknown): string | null {

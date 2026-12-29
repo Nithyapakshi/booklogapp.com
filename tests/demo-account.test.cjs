@@ -5,6 +5,7 @@ const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8")
 const load = (p, req = require) => { const m = { exports: {} }; new Function("require", "module", "exports", ts.transpileModule(read(p), { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText)(req, m, m.exports); return m.exports }
 
 const bounds = load("lib/ai-bounds.ts")
+const guest = load("lib/guest-ai.ts")
 const demo = load("lib/demo.ts")
 const source = load("lib/signup-source.ts", () => ({ trackWithCountry: () => {} }))
 
@@ -17,6 +18,7 @@ function loadAction({ user = { id: "u" }, userError = null, cap = { data: true, 
   Module._load = (req, ...r) => {
     if (req === "@anthropic-ai/sdk") return { default: class { constructor(o) { calls.constructed++; calls.options = o } messages = { create: async () => { calls.created++; return { content: [{ type: "text", text: "[]" }] } } } } }
     if (req === "@/lib/ai-bounds") return bounds
+    if (req === "@/lib/guest-ai") return guest
     if (req === "@supabase/supabase-js") return { createClient: () => ({
       auth: { getUser: async () => { calls.getUser++; return { data: { user: userError ? null : user }, error: userError } } },
       rpc: async (name) => { calls.rpc++; calls.rpcName = name; return cap },
@@ -116,7 +118,7 @@ test("input bounds: 1,000 characters refused not truncated; exclude list bounded
   assert.ok(ex.every(t => t.length === 120))
   assert.deepEqual(bounds.boundExclude("nope"), [])
   const src = read("app/actions/ai-recommendations.ts")
-  assert.match(src, /exclude = boundExclude\(exclude\)/)
+  assert.match(src, /recommendBooks\(request, howMany, boundExclude\(exclude\)\)/, "the exclude list is bounded before the model sees it")
   assert.doesNotMatch(src, /new Anthropic\(\{ apiKey: process\.env\.ANTHROPIC_API_KEY \}\)/, "no client without explicit retries")
 })
 

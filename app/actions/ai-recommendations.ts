@@ -3,6 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk"
 import { createClient } from "@supabase/supabase-js"
 import { AI_MAX_RETRIES, AI_MAX_TOKENS_LARGE, AI_MAX_TOKENS_SMALL, boundExclude, checkQuery, previewStubText } from "@/lib/ai-bounds"
+import { GUEST_AI_LIMIT_MESSAGE, isDeviceId } from "@/lib/guest-ai"
 
 // Function to get a book cover image URL and Google Books ID
 async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string }> {
@@ -168,18 +169,26 @@ export async function getAIBookRecommendations(accessToken: string, query: strin
     const request = checkQuery(query)
     if (request === null) throw new Error("Ask AI request is empty or too long.")
     if (!(await allowedToAsk(accessToken))) throw new Error("Sign in to use Ask AI.")
-    exclude = boundExclude(exclude)
+    return await recommendBooks(request, howMany, boundExclude(exclude))
+  } catch (error) {
+    console.error("Error getting AI recommendations:", error instanceof Error ? error.message : String(error), error)
+    throw error
+  }
+}
 
-    const client = aiClient()
+// The model call itself, shared by signed-in readers and signed-out guests. Each caller has already passed its own
+// gate, and every input is bounded above, so one call still has a fixed ceiling.
+async function recommendBooks(request: string, howMany: number, exclude: string[]): Promise<any[]> {
+  const client = aiClient()
 
-    const message = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: howMany > 5 ? AI_MAX_TOKENS_LARGE : AI_MAX_TOKENS_SMALL,
-      system: "You are a literary expert who creates accurate book recommendations. You never pad a list with loosely related books.",
-      messages: [
-        {
-          role: "user",
-          content: `Recommend up to ${howMany} books for the request below.
+  const message = await client.messages.create({
+    model: "claude-haiku-4-5-20251001",
+    max_tokens: howMany > 5 ? AI_MAX_TOKENS_LARGE : AI_MAX_TOKENS_SMALL,
+    system: "You are a literary expert who creates accurate book recommendations. You never pad a list with loosely related books.",
+    messages: [
+      {
+        role: "user",
+        content: `Recommend up to ${howMany} books for the request below.
 
 How to read the request:
 - Mood/genre phrases such as "books about dark literary fiction" are taste requests, not named subjects.
@@ -199,59 +208,101 @@ ${exclude.length ? `\nDo not recommend any of these books, the user has already 
 
 Format the response as a JSON array of objects with title, author, description, genre and on_topic.
 Do not include any text outside the JSON array.`,
-        },
-      ],
-    })
+      },
+    ],
+  })
 
-    const responseText = message.content[0]?.type === "text" ? message.content[0].text || "" : ""
+  const responseText = message.content[0]?.type === "text" ? message.content[0].text || "" : ""
 
-    // Parse the JSON response
-    try {
-      // Find the JSON part of the response (in case there's any extra text)
-      const jsonMatch = responseText.match(/\[[\s\S]*\]/)
-      const jsonText = jsonMatch ? jsonMatch[0] : responseText
+  // Parse the JSON response
+  try {
+    // Find the JSON part of the response (in case there's any extra text)
+    const jsonMatch = responseText.match(/\[[\s\S]*\]/)
+    const jsonText = jsonMatch ? jsonMatch[0] : responseText
 
-      // Drop anything the model itself marked as off-topic, and strip the flag before returning.
-      const parsed = JSON.parse(jsonText)
-      if (!Array.isArray(parsed)) throw new Error("AI response is not a list")
-      // An explicit "about X" request must mention X in title or description as well.
-      // Taste/mood queries do not use this subject gate.
-      const requestText = request.split(/[.!?]\s+(?=(?:give|include|exclude|avoid|do not|don't|return|show|provide|explain|list|limit|use|please)\b)/i)[0].trim()
-      const subject = requestText.match(/\b(?:books?\s+)?(?:about|on)\s+(.+?)[.!?]*$/i)?.[1]?.trim()
-      // Genre and mood requests remain taste even when phrased "books about ...".
-      // A named subject ("Bezos", "Dark Matter", "J. R. R. Tolkien") is capitalised by the reader and keeps the
-      // literal mention gate below. A description ("lighthouses and the sea", "alien societies and gender") is
-      // written in lower case and is a taste request: demanding every one of its words in each blurb emptied the
-      // list for those, so the model's own on-topic answer stands instead.
-      const isNamedSubject = !!subject && /[A-Z]/.test(subject)
-      const isTaste = !!subject && (!isNamedSubject || /^(?:(?:dark|literary|uplifting|heartwarming|feel good|character driven|slow burn|historical|psychological|gothic|romantic|dystopian|contemporary|epic|cozy)\s+)*(?:fiction|novels?|romance|fantasy|thrillers?|mystery|horror|comedy|humor|humour|sci fi|science fiction|magical realism)$/i.test(normText(subject)))
-      // Filler words carry no subject, and a plural or singular form of the same word still mentions it.
-      const subjectStopwords = new Set(["the", "a", "an", "and", "or", "of", "with", "for", "to", "in", "on", "about", "by", "from", "at", "as"])
-      const subjectWords = subject && !isTaste ? normText(subject).split(" ").filter(w => w && !subjectStopwords.has(w)) : []
-      const mentionsWord = (hay: string[], w: string) => hay.includes(w) || (w.endsWith("s") ? hay.includes(w.slice(0, -1)) : hay.includes(`${w}s`))
-      const recommendations = parsed
-        .filter((b: any) => b && typeof b.title === "string" && typeof b.author === "string" && b.on_topic === true)
-        .filter((b: any) => !subjectWords.length || subjectWords.every(w => mentionsWord(normText(`${b.title} ${b.description || ""}`).split(" "), w)))
-        .slice(0, howMany)
-        .map(({ on_topic, ...book }: any) => book)
+    // Drop anything the model itself marked as off-topic, and strip the flag before returning.
+    const parsed = JSON.parse(jsonText)
+    if (!Array.isArray(parsed)) throw new Error("AI response is not a list")
+    // An explicit "about X" request must mention X in title or description as well.
+    // Taste/mood queries do not use this subject gate.
+    const requestText = request.split(/[.!?]\s+(?=(?:give|include|exclude|avoid|do not|don't|return|show|provide|explain|list|limit|use|please)\b)/i)[0].trim()
+    const subject = requestText.match(/\b(?:books?\s+)?(?:about|on)\s+(.+?)[.!?]*$/i)?.[1]?.trim()
+    // Genre and mood requests remain taste even when phrased "books about ...".
+    // A named subject ("Bezos", "Dark Matter", "J. R. R. Tolkien") is capitalised by the reader and keeps the
+    // literal mention gate below. A description ("lighthouses and the sea", "alien societies and gender") is
+    // written in lower case and is a taste request: demanding every one of its words in each blurb emptied the
+    // list for those, so the model's own on-topic answer stands instead.
+    const isNamedSubject = !!subject && /[A-Z]/.test(subject)
+    const isTaste = !!subject && (!isNamedSubject || /^(?:(?:dark|literary|uplifting|heartwarming|feel good|character driven|slow burn|historical|psychological|gothic|romantic|dystopian|contemporary|epic|cozy)\s+)*(?:fiction|novels?|romance|fantasy|thrillers?|mystery|horror|comedy|humor|humour|sci fi|science fiction|magical realism)$/i.test(normText(subject)))
+    // Filler words carry no subject, and a plural or singular form of the same word still mentions it.
+    const subjectStopwords = new Set(["the", "a", "an", "and", "or", "of", "with", "for", "to", "in", "on", "about", "by", "from", "at", "as"])
+    const subjectWords = subject && !isTaste ? normText(subject).split(" ").filter(w => w && !subjectStopwords.has(w)) : []
+    const mentionsWord = (hay: string[], w: string) => hay.includes(w) || (w.endsWith("s") ? hay.includes(w.slice(0, -1)) : hay.includes(`${w}s`))
+    const recommendations = parsed
+      .filter((b: any) => b && typeof b.title === "string" && typeof b.author === "string" && b.on_topic === true)
+      .filter((b: any) => !subjectWords.length || subjectWords.every(w => mentionsWord(normText(`${b.title} ${b.description || ""}`).split(" "), w)))
+      .slice(0, howMany)
+      .map(({ on_topic, ...book }: any) => book)
 
-      // Add IDs and fetch cover images for each book
-      const booksWithCovers = await Promise.all(
-        recommendations.map(async (book: any) => {
-          const { cover, googleId } = await getBookCoverUrl(book.title, book.author)
-          const stableId = googleId || `ai-rec-${book.title}-${book.author}`.replace(/\s+/g, '-').toLowerCase()
-          return { ...book, id: stableId, cover }
-        }),
-      )
+    // Add IDs and fetch cover images for each book
+    const booksWithCovers = await Promise.all(
+      recommendations.map(async (book: any) => {
+        const { cover, googleId } = await getBookCoverUrl(book.title, book.author)
+        const stableId = googleId || `ai-rec-${book.title}-${book.author}`.replace(/\s+/g, '-').toLowerCase()
+        return { ...book, id: stableId, cover }
+      }),
+    )
 
-      return booksWithCovers
-    } catch (parseError) {
-      console.error("Failed to parse AI response:", parseError)
-      console.log("Raw response:", responseText)
-      throw new Error("Failed to parse AI recommendations")
-    }
+    return booksWithCovers
+  } catch (parseError) {
+    console.error("Failed to parse AI response:", parseError)
+    console.log("Raw response:", responseText)
+    throw new Error("Failed to parse AI recommendations")
+  }
+}
+
+// Signed-out Ask AI. The owner's decision on 29 December 2026 supersedes the 29 November rule that Ask AI needs a
+// sign-in: a phrase typed into the guest Find-a-book box is answered without an account, because that dead end
+// lands exactly when a visitor has shown intent. Cost is bounded four ways - the same 1000-character input cap as
+// signed in, one retry in the client (AI_MAX_RETRIES), five books per request, and a small per-device daily cap
+// enforced in the database. The provider's own daily spend limit stays the backstop.
+
+function guestDb() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !anon) return null
+  return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } })
+}
+
+// Fail closed: if the cap cannot be checked, no model call is made.
+async function guestAllowedToAsk(device: string): Promise<boolean> {
+  const db = guestDb()
+  if (!db) return false
+  const { data, error } = await db.rpc("guest_ai_allow", { p_device: device })
+  if (error) {
+    console.error("Guest Ask AI cap check failed:", error.message)
+    return false
+  }
+  return data === true
+}
+
+export async function getGuestAIBookRecommendations(device: string, query: string) {
+  try {
+    const request = checkQuery(query)
+    if (request === null) throw new Error("Ask AI request is empty or too long.")
+    if (!isDeviceId(device)) throw new Error("Ask AI is not available here.")
+    if (!(await guestAllowedToAsk(device))) throw new Error(GUEST_AI_LIMIT_MESSAGE)
+    return await recommendBooks(request, 5, [])
   } catch (error) {
-    console.error("Error getting AI recommendations:", error instanceof Error ? error.message : String(error), error)
+    console.error("Guest Ask AI failed:", error instanceof Error ? error.message : String(error))
     throw error
   }
+}
+
+// Production builds hide server error text from the browser, so after a failure the page asks how much of today's
+// allowance is left and words the message from that. Never counts or records anything.
+export async function guestAILeft(device: string): Promise<number | null> {
+  const db = guestDb()
+  if (!db || !isDeviceId(device)) return null
+  const { data, error } = await db.rpc("guest_ai_left", { p_device: device })
+  return error || typeof data !== "number" ? null : data
 }
