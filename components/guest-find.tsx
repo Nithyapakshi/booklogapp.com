@@ -13,6 +13,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { useBooks } from "@/lib/book-context"
 import { sameBook } from "@/lib/book-identity"
 import { searchGuestBooks, type BookSearchResult } from "@/lib/google-books-api"
+import { readsLikePhrase } from "@/lib/search-intent"
 import { track } from "@/lib/usage"
 import { guestNonceFromReturn, guestReturnPath, matchGuestSave, newNonce, readGuestSave, writeGuestSave, type GuestBook } from "@/lib/guest-save"
 
@@ -212,7 +213,12 @@ export function GuestFind() {
       {searchForm}
       {searchState === "idle" && !nonce && <p style={{ margin: 0, fontSize: 13, color: MUTED }}>No account needed to look.</p>}
       {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>Searching...</p>}
-      {searchState === "empty" && <Note tone="info" title={`No books found for "${q}"`}>Check the spelling, or try the author.</Note>}
+      {searchState === "empty" && (readsLikePhrase(q)
+        ? <><Note tone="info" title={`No books found for "${q}"`}>That reads more like a description than a title. Ask AI can suggest books from a description like that.</Note>
+          <Link href={user ? "/books" : "/signup?next=%2Fbooks"} style={primary}>Ask AI for ideas</Link>
+          <p style={{ textAlign: "center", fontSize: 13, color: MUTED, margin: 0 }}>{user ? "Describe what you feel like reading, in your own words." : "Free account, no card. Then ask in your own words."}</p>
+          <p style={{ margin: 0, fontSize: 13, color: MUTED }}>Looking for a title? Check the spelling, or try the author.</p></>
+        : <Note tone="info" title={`No books found for "${q}"`}>Check the spelling, or try the author.</Note>)}
       {searchState === "error" && <><Note tone="bad" title="Search is not working right now">Your words are still in the box. Please try again in a minute.</Note>
         <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>}
       {searchState === "done" && <>
