@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk"
 import { createClient } from "@supabase/supabase-js"
 import { AI_MAX_RETRIES, AI_MAX_TOKENS_LARGE, AI_MAX_TOKENS_SMALL, boundExclude, checkQuery, previewStubText } from "@/lib/ai-bounds"
-import { isDeviceId } from "@/lib/guest-ai"
+import { GUEST_AI_LIMIT_MESSAGE, isDeviceId } from "@/lib/guest-ai"
 
 // Function to get a book cover image URL and Google Books ID
 async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string }> {
@@ -266,7 +266,6 @@ Do not include any text outside the JSON array.`,
 // lands exactly when a visitor has shown intent. Cost is bounded four ways - the same 1000-character input cap as
 // signed in, one retry in the client (AI_MAX_RETRIES), five books per request, and a small per-device daily cap
 // enforced in the database. The provider's own daily spend limit stays the backstop.
-export const GUEST_AI_LIMIT_MESSAGE = "You have used today's free AI searches. Sign in to keep going."
 
 function guestDb() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
