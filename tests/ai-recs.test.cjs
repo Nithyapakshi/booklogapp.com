@@ -3,6 +3,8 @@ const ts = require("typescript")
 const src = fs.readFileSync(path.join(__dirname, "../app/actions/ai-recommendations.ts"), "utf8")
 const boundsMod = { exports: {} }
 new Function("require", "module", "exports", ts.transpileModule(fs.readFileSync(path.join(__dirname, "../lib/ai-bounds.ts"), "utf8"), { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText)(require, boundsMod, boundsMod.exports)
+const guestMod = { exports: {} }
+new Function("require", "module", "exports", ts.transpileModule(fs.readFileSync(path.join(__dirname, "../lib/guest-ai.ts"), "utf8"), { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText)(require, guestMod, guestMod.exports)
 
 function load(fetchImpl, modelJson, seen) {
   const js = ts.transpileModule(src, { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText
@@ -10,6 +12,7 @@ function load(fetchImpl, modelJson, seen) {
   const orig = Module._load
   Module._load = (req, ...r) => req === "@anthropic-ai/sdk" ? { default: class { messages = { create: async (a) => { seen && seen.push(a); return { content: [{ type: "text", text: modelJson }] } } } } }
     : req === "@/lib/ai-bounds" ? boundsMod.exports
+    : req === "@/lib/guest-ai" ? guestMod.exports
     : req === "@supabase/supabase-js" ? { createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: "u" } }, error: null }) }, rpc: async () => ({ data: true, error: null }), from: () => ({ select: () => ({ limit: async () => ({ data: [], error: null }) }) }) }) }
     : orig(req, ...r)
   const realFetch = global.fetch; global.fetch = fetchImpl
