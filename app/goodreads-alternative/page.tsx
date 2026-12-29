@@ -3,6 +3,9 @@ import Link from "next/link"
 import home from "../home/home.module.css"
 import styles from "./page.module.css"
 import { PUBLIC_ORIGIN } from "@/lib/public-discovery"
+import QuickAnswers from "@/components/quick-answers"
+import own from "@/components/comparison-landing.module.css"
+import { GOODREADS_ANSWERS, LANDING_LINKS } from "@/lib/comparison-pages"
 import { organization, webApplication, jsonLd } from "@/lib/structured-data"
 
 // Public landing page for readers moving from Goodreads (growth plan, Nov 2026).
@@ -65,7 +68,7 @@ export default function GoodreadsAlternativePage() {
           <div className={styles.heroText}>
             <p className={home.eyebrow}>FOR GOODREADS READERS</p>
             <h1 id="ga-title" className={styles.title}>Bring your Goodreads library with you.</h1>
-            <p className={styles.lead}>Upload your Goodreads export, check the summary, and your books land on your BookLog shelves. Then track what you read next, get book picks and see your reading stats.</p>
+            <p className={styles.lead}>BookLog is a Goodreads alternative for readers who want a simpler reading log. It is currently free. Upload your Goodreads CSV export, check the summary, and your books land on your shelves. You can download your library as a CSV too.</p>
             <div className={styles.actions}>
               <Link href="/signup" className={home.cta}>Import from Goodreads</Link>
               <Link href="/login" className={styles.quiet}>Already on BookLog? Log in</Link>
@@ -110,6 +113,8 @@ export default function GoodreadsAlternativePage() {
           </ol>
         </section>
 
+        <QuickAnswers id="ga-answers" answers={GOODREADS_ANSWERS} />
+
         <section className={styles.closing}>
           <div>
             <h2 className={styles.closingTitle}>Pick up where Goodreads left off.</h2>
@@ -120,7 +125,11 @@ export default function GoodreadsAlternativePage() {
       </main>
       <footer className={home.footer}>
         <span>© {new Date().getFullYear()} BookLog</span>
-        <span className={styles.footLinks}><Link href="/home" className={styles.footLink}>Home</Link> · <Link href="/privacy" className={styles.footLink}>Privacy</Link></span>
+        <nav className={own.footLinks} aria-label="More from BookLog">
+          <Link href="/home">Home</Link>
+          {LANDING_LINKS.filter(l => l.href !== "/goodreads-alternative").map(l => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+          <Link href="/privacy">Privacy</Link>
+        </nav>
       </footer>
     </div>
   )

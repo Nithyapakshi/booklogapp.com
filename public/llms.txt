@@ -1,0 +1,27 @@
+# BookLog
+
+> BookLog (booklogapp.com) is a free web app for individual readers to track the books they have read, are reading and want to read, keep ratings and private notes, and share recommendations with friends.
+
+## Facts
+
+- Price: currently free. No payment details are needed to sign up, and no discount code is needed.
+- Works in a web browser on phone, tablet and computer. There is no app store download.
+- Shelves: Reading, Want to Read, Completed, My Recommendations and On Hold.
+- Add books by searching title or author, or by scanning a barcode.
+- Ratings, private notes, and start and finish dates for each book.
+- Reading stats, including books finished by month and top genres and authors.
+- Goodreads import: upload a Goodreads CSV export to bring over shelves, ratings, read dates and reviews, for a library of up to 1,000 books. Reviews are saved as private notes.
+- CSV export: download your library from Settings, including shelves, dates, ratings and notes.
+- Sharing: send a link to one book, a shelf or a library. Friends can open it without an account. Private notes are never included, and shelf and library links leave out On Hold books.
+- Book suggestions based on your library, or on a description of what you want to read.
+
+## Pages
+
+- [Home](https://www.booklogapp.com/home): what BookLog does, with common questions
+- [Book tracker app](https://www.booklogapp.com/best-book-tracker-app): keep track of the books you have read
+- [Share book recommendations](https://www.booklogapp.com/share-book-recommendations): send books and shelves to friends
+- [Goodreads alternative](https://www.booklogapp.com/goodreads-alternative): Goodreads import and CSV export
+- [StoryGraph alternative](https://www.booklogapp.com/storygraph-alternative): a simpler reading log
+- [Bookmory alternative](https://www.booklogapp.com/bookmory-alternative): a reading log in the browser
+- [Privacy](https://www.booklogapp.com/privacy): how reader data is handled
+- [Sign up](https://www.booklogapp.com/signup): create a free account

@@ -4,7 +4,7 @@
 // Static pages: no data, no sign-in. Signups are credited to the landing page by lib/signup-source.ts.
 
 export interface ComparisonPage {
-  path: "/storygraph-alternative" | "/bookmory-alternative" | "/best-book-tracker-app"
+  path: "/storygraph-alternative" | "/bookmory-alternative" | "/best-book-tracker-app" | "/share-book-recommendations"
   title: string
   description: string
   eyebrow: string
@@ -17,7 +17,20 @@ export interface ComparisonPage {
   steps: { title: string; text: string }[]
   closingTitle: string
   closingText: string
+  answers?: readonly QuickAnswer[]
 }
+
+export interface QuickAnswer { question: string; answer: string }
+
+const ANSWER_FREE: QuickAnswer = { question: "Is BookLog free?", answer: "Yes, BookLog is currently free. You can sign up without payment details, and no discount code is needed." }
+const ANSWER_EXPORT: QuickAnswer = { question: "Can I take my books with me?", answer: "Yes. Download your library as a CSV file from Settings, with your shelves, dates, ratings and notes." }
+
+// Shown on /goodreads-alternative, which has its own page file.
+export const GOODREADS_ANSWERS: readonly QuickAnswer[] = [
+  ANSWER_FREE,
+  { question: "What comes across from Goodreads?", answer: "Your shelves, ratings, read dates and reviews, for a library of up to 1,000 books. Reviews are saved as private notes. Books already in your BookLog library are skipped." },
+  ANSWER_EXPORT,
+]
 
 const ICON_SHELVES = ["M4 4h16v16H4z", "M4 10h16", "M10 10v10"]
 const ICON_STATS = ["M4 20V10", "M10 20V4", "M16 20v-7", "M21 20H3"]
@@ -76,7 +89,7 @@ export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = 
     description: "What to look for in a book tracker app, and how BookLog does it: free reading log with shelves, ratings, private notes, Goodreads import, reading stats and book picks.",
     eyebrow: "CHOOSING A BOOK TRACKER",
     heading: "A book tracker that stays out of your way.",
-    lead: "A good book tracker makes it quick to log a book, easy to see what is next, and keeps your notes private. BookLog does those three things well, for free, in your browser.",
+    lead: "BookLog is a book tracker app for readers who want one place for the books they have read, are reading and want to read next. It is currently free and works in your browser, with ratings, private notes and reading stats.",
     badge: "Log a book in seconds",
     reasonsLabel: "What to look for in a book tracker",
     reasons: [
@@ -88,6 +101,39 @@ export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = 
     steps: START_STEPS,
     closingTitle: "Start your reading log today.",
     closingText: "Free. Takes a minute. Works on any screen.",
+    answers: [
+      ANSWER_FREE,
+      { question: "Can I add books I have already read?", answer: "Yes. Add them to Completed with a rating and the month you finished, or import them from a Goodreads export." },
+      ANSWER_EXPORT,
+    ],
+  },
+  "/share-book-recommendations": {
+    path: "/share-book-recommendations",
+    title: "BookLog | Track Your Books and Share Recommendations With Friends",
+    description: "BookLog is a free book tracker for sharing recommendations with friends: send one book, a shelf or your library as a link. Friends can open it without an account.",
+    eyebrow: "FOR READERS WHO RECOMMEND BOOKS",
+    heading: "Share the books you love with friends.",
+    lead: "BookLog is a book tracker for readers whose friends ask what to read next. Keep the books you recommend on one shelf, then send a link to a book, a shelf or your library. It is currently free and works in your browser.",
+    badge: "Ready to share",
+    reasonsLabel: "How sharing works on BookLog",
+    reasons: [
+      { icon: ICON_SHELVES, title: "A shelf for recommendations", text: "Keep the books you would pass on in My Recommendations, next to what you are reading and what you finished." },
+      { icon: ICON_SCREENS, title: "One link to send", text: "Share one book, a shelf or your library. Copy the link or send it on WhatsApp. Friends can open it without an account." },
+      { icon: ICON_FREE, title: "Your notes stay private", text: "Your personal notes are never part of what you share. You choose which books go in the link." },
+    ],
+    stepsTitle: "How to share a book",
+    steps: [
+      { title: "Sign up free", text: "Use Google or your email. BookLog works in the browser on your phone, tablet or computer." },
+      { title: "Add books you recommend", text: "Search by title or author, or scan a barcode, and add them to My Recommendations." },
+      { title: "Tap Share", text: "Pick what to send, then copy the link or open WhatsApp. Friends with an account can add the books to their own shelves." },
+    ],
+    closingTitle: "Your next recommendation is one link away.",
+    closingText: "Keep the books you love, and pass them on.",
+    answers: [
+      ANSWER_FREE,
+      { question: "Do my friends need an account?", answer: "Not to look. They need a free account only if they want to save the books to their own library." },
+      { question: "Can I stop a link later?", answer: "Book and shelf links do not expire and currently cannot be switched off, so share only what you are happy for others to see." },
+    ],
   },
 }
 
@@ -97,4 +143,5 @@ export const LANDING_LINKS = [
   { href: "/storygraph-alternative", label: "StoryGraph alternative" },
   { href: "/bookmory-alternative", label: "Bookmory alternative" },
   { href: "/best-book-tracker-app", label: "Book tracker app" },
+  { href: "/share-book-recommendations", label: "Share recommendations" },
 ] as const
