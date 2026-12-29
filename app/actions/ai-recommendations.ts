@@ -22,7 +22,7 @@ function coverTitleClose(candidate: string, want: string): boolean {
 }
 
 // Function to get a book cover image URL and Google Books ID
-async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string }> {
+async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string; matchedTitle: string }> {
   try {
     const query = encodeURIComponent(`${title} ${author}`)
     const url = `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=10&key=${process.env.GOOGLE_BOOKS_SERVER_KEY || process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY}`
@@ -70,7 +70,7 @@ async function googleBookCover(title: string, author: string): Promise<{ cover: 
     return { cover: "", googleId: "" }
   } catch (error) {
     console.error("Error fetching book cover:", error)
-    return { cover: "", googleId: "", matchedTitle: "" }
+    return { cover: "", googleId: "" }
   }
 }
 
