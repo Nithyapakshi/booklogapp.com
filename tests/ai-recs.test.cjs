@@ -141,3 +141,21 @@ test('subject initials and earlier context sentences are preserved',async()=>{
  const fixture=JSON.stringify([{title:'Tolkien',author:'Humphrey Carpenter',description:'A biography of J. R. R. Tolkien.',on_topic:true},{title:'Steve Jobs',author:'Walter Isaacson',description:'Apple founder',on_topic:true}]);
  const {mod,restore}=load(async()=>json({},429),fixture);try{for(const q of ['books about J. R. R. Tolkien. Give specific reasons.','I want biographies. Books about Tolkien. Give specific reasons.'])assert.deepEqual((await mod.getAIBookRecommendations("tok", q)).map(b=>b.title),['Tolkien'],q)}finally{restore()}
 })
+
+test('descriptive lower-case about-phrase returns the model on-topic books',async()=>{
+ const fixture=JSON.stringify([{title:'The Sea, The Sea',author:'Iris Murdoch',description:'A retired theatre director retreats to a house by the sea.',on_topic:true}])
+ for(const q of ['Books about lighthouses and the sea','Thoughtful science fiction about alien societies and gender']){
+  const {mod,restore}=load(async()=>json({},429),fixture)
+  try{assert.equal((await mod.getAIBookRecommendations('tok',q,[],5)).length,1,q)}finally{restore()}
+ }
+})
+
+test('named subject still rejects an unrelated book the model marked on topic',async()=>{
+ const {mod,restore}=load(async()=>json({},429),JSON.stringify([{title:'Steve Jobs',author:'Walter Isaacson',description:'Apple founder',on_topic:true}]))
+ try{assert.deepEqual(await mod.getAIBookRecommendations('tok','books about Bezos',[],5),[])}finally{restore()}
+})
+
+test('plural and singular forms of a named subject both count',async()=>{
+ const {mod,restore}=load(async()=>json({},429),JSON.stringify([{title:'The Lighthouse Keeper',author:'Someone',description:'A lighthouse keeper tends the light.',on_topic:true}]))
+ try{assert.equal((await mod.getAIBookRecommendations('tok','books about Lighthouses',[],5)).length,1)}finally{restore()}
+})
