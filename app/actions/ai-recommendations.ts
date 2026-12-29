@@ -260,14 +260,21 @@ Do not include any text outside the JSON array.`,
       .slice(0, howMany)
       .map(({ on_topic, ...book }: any) => book)
 
-    // Add IDs and fetch cover images for each book
-    const booksWithCovers = await Promise.all(
+    // Add IDs and fetch cover images for each book, and check the pick is real while we are there. The owner's rule
+    // (14 Oct) is that every AI pick's title and author is verified against the catalogue before it renders; it was
+    // added after a paid test returned The Kiss Quotient under the wrong author. A Google Books match returns its id
+    // even when that edition has no image, and an Open Library match returns a cover only for an English edition of
+    // that title by that author. A pick with neither is in neither catalogue, so it is hidden rather than shown: on
+    // 29 Dec the model invented "The Eddystone Light" by Susan Cipriano (the real book is by F. Majdalany, 1960).
+    const booksWithCovers = (await Promise.all(
       recommendations.map(async (book: any) => {
         const { cover, googleId } = await getBookCoverUrl(book.title, book.author)
         const stableId = googleId || `ai-rec-${book.title}-${book.author}`.replace(/\s+/g, '-').toLowerCase()
-        return { ...book, id: stableId, cover }
+        return { ...book, id: stableId, cover, verified: !!googleId || !!cover }
       }),
-    )
+    )).filter((book: any) => book.verified || process.env.VERCEL_ENV === "preview").map(({ verified, ...book }: any) => book)
+    // Preview never reaches the model: its stand-in client returns a fixed list of real books, so there is nothing to
+    // verify and no reason to spend a catalogue lookup on it. The rule applies wherever a model answer is real.
 
     return booksWithCovers
   } catch (parseError) {
