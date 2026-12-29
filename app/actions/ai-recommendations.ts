@@ -5,6 +5,22 @@ import { createClient } from "@supabase/supabase-js"
 import { AI_MAX_RETRIES, AI_MAX_TOKENS_LARGE, AI_MAX_TOKENS_SMALL, boundExclude, checkQuery, previewStubText } from "@/lib/ai-bounds"
 import { GUEST_AI_LIMIT_MESSAGE, isDeviceId } from "@/lib/guest-ai"
 
+
+// The model sometimes returns a title a word off the real one: on 29 Dec it gave "The Lighthouse" for Virginia
+// Woolf, whose book is "To the Lighthouse", and the exact-title rule left that card with no cover on both lookups.
+// These normalise a title to its significant words and let a title that lost or gained a short word still match,
+// while the author gate stays exactly as strict as it was. Two multi-word titles must still agree word for word.
+const COVER_TITLE_STOPWORDS = new Set(["the", "a", "an", "to", "of", "and", "in", "on", "for", "with", "at", "by"])
+const coverTitleWords = (v: string) => (v || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter((w) => w && !COVER_TITLE_STOPWORDS.has(w))
+function coverTitleClose(candidate: string, want: string): boolean {
+  if (candidate === want) return true
+  const c = coverTitleWords(candidate), w = coverTitleWords(want)
+  if (!c.length || !w.length || Math.min(c.length, w.length) > 1) return false
+  const shared = w.filter((x) => c.includes(x)).length
+  return shared === Math.min(c.length, w.length) && Math.max(c.length, w.length) <= shared + 1
+}
+
 // Function to get a book cover image URL and Google Books ID
 async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string }> {
   try {
@@ -35,7 +51,7 @@ async function googleBookCover(title: string, author: string): Promise<{ cover: 
       const matches = data.items.filter((it: any) => {
         const info = it.volumeInfo || {}
         const authors = norm((info.authors || []).join(" "))
-        return base(info.title) === wantTitle && (!wantAuthors.length || wantAuthors.every((w) => authors.split(" ").includes(w)))
+        return coverTitleClose(base(info.title), wantTitle) && (!wantAuthors.length || wantAuthors.every((w) => authors.split(" ").includes(w)))
       })
       const year = (it: any) => Number.parseInt(String(it.volumeInfo?.publishedDate || "").slice(0, 4)) || 0
       const pool = matches
@@ -78,7 +94,7 @@ async function openLibraryCover(title: string, author: string): Promise<string> 
     return authorCache.get(key)!
   }
   const editionCover = async (e: any, d: any): Promise<string> => {
-    if (!e || base(e.title) !== base(title)) return ''
+    if (!e || !coverTitleClose(base(e.title), base(title))) return ''
     const languages = Array.isArray(e.languages) ? e.languages.map((l: any) => l?.key?.split('/').pop()) : e.language
     const cover = Array.isArray(e.covers) ? e.covers.find((n: any) => Number.isSafeInteger(n) && n > 0) : e.cover_i
     if (!Array.isArray(languages) || !languages.includes('eng') || !Number.isSafeInteger(cover) || cover <= 0) return ''
