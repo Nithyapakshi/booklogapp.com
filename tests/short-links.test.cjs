@@ -62,3 +62,13 @@ test('next.config wires the redirects in',()=>{
  assert.match(c,/import \{ shortLinkRedirects \} from '.\/lib\/short-links.mjs'/)
  assert.match(c,/async redirects\(\)\s*\{\s*return shortLinkRedirects\(\)/)
 })
+
+test('Bookwarm uses its own tracked redirect',async()=>{
+ const {shortLinkRedirects}=await import('../lib/short-links.mjs')
+ const r=shortLinkRedirects()
+ assert.deepEqual(r.find(x=>x.source==='/go/bookwarmbookclub'),{
+  source:'/go/bookwarmbookclub',
+  destination:'/home?utm_source=bookclub&utm_medium=outreach&utm_campaign=bookwarmbookclub',
+  permanent:false,
+ })
+})
