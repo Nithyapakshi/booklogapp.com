@@ -482,7 +482,7 @@ function DiscoverTab() {
         <form onSubmit={handleSubmit} data-testid="ai-bar" style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bl-fff)", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: 24, padding: "6px 6px 6px 14px" }}>
           <span style={{ color: "var(--bl-c17f3e)" }}>✦</span>
           <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Tell us what you are in the mood for" style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 13, color: "var(--bl-1a1208)", fontFamily: "'DM Sans', sans-serif" }} />
-          {submitBtn("Ask AI")}
+          {submitBtn("Find me a book")}
         </form>
       )}
 

@@ -15,7 +15,20 @@ function load(fetchImpl, modelJson, seen) {
     : req === "@/lib/guest-ai" ? guestMod.exports
     : req === "@supabase/supabase-js" ? { createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: "u" } }, error: null }) }, rpc: async () => ({ data: true, error: null }), from: () => ({ select: () => ({ limit: async () => ({ data: [], error: null }) }) }) }) }
     : orig(req, ...r)
-  const realFetch = global.fetch; global.fetch = fetchImpl
+  // The AI path hides any pick that no catalogue knows, so a stub Google answer with no items would empty every
+  // list. Give each stubbed book an id-only Google match (no cover, so the cover assertions still hold).
+  let stubBooks = []
+  try { stubBooks = JSON.parse(modelJson) } catch {}
+  const withMatch = async (u, o) => {
+    const res = await fetchImpl(u, o)
+    if (!String(u).includes("googleapis")) return res
+    let data = {}
+    try { data = await res.json() } catch {}
+    if (data && Array.isArray(data.items) && data.items.length) return { ok: res.ok, status: res.status, json: async () => data }
+    const items = stubBooks.map((b, i) => ({ id: `gid-${i}`, volumeInfo: { title: b.title, authors: [b.author] } }))
+    return { ok: true, status: 200, json: async () => ({ items }) }
+  }
+  const realFetch = global.fetch; global.fetch = withMatch
   process.env.ANTHROPIC_API_KEY = "x"; process.env.NEXT_PUBLIC_SUPABASE_URL = "http://sb"; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon"; delete process.env.VERCEL_ENV
   try { m._compile(js, "ai-recs.js") } finally { Module._load = orig }
   return { mod: m.exports, restore: () => { global.fetch = realFetch } }
@@ -29,6 +42,24 @@ test("falls back to Open Library cover when Google is over its daily quota, with
   const out = await mod.getAIBookRecommendations("tok", "x", [], 5); restore()
   assert.strictEqual(google, 1, "one Google call per book, no retries on 429")
   assert.strictEqual(out[0].cover, "https://covers.openlibrary.org/b/id/8858487-M.jpg")
+})
+
+test("a title one word off the real one still gets its cover when the author matches", async () => {
+  const f = async (u) => String(u).includes("googleapis")
+    ? json({ items: [{ id: "g1", volumeInfo: { title: "To the Lighthouse", authors: ["Virginia Woolf"], imageLinks: { thumbnail: "https://books.google.com/tl.jpg" }, publishedDate: "1927" } }] })
+    : json({ docs: [] })
+  const { mod, restore } = load(f, JSON.stringify([{ title: "The Lighthouse", author: "Virginia Woolf", description: "d", genre: "Fiction", on_topic: true }]))
+  const out = await mod.getAIBookRecommendations("tok", "books about lighthouses and the sea", [], 5); restore()
+  assert.strictEqual(out[0].cover, "https://books.google.com/tl.jpg", "The Lighthouse / Virginia Woolf is To the Lighthouse")
+})
+
+test("a one-word title still refuses a different book by the same author", async () => {
+  const f = async (u) => String(u).includes("googleapis")
+    ? json({ items: [{ id: "g2", volumeInfo: { title: "To the Lighthouse", authors: ["Virginia Woolf"], imageLinks: { thumbnail: "https://books.google.com/tl.jpg" } } }] })
+    : json({ docs: [] })
+  const { mod, restore } = load(f, JSON.stringify([{ title: "Orlando", author: "Virginia Woolf", description: "d", genre: "Fiction", on_topic: true }]))
+  const out = await mod.getAIBookRecommendations("tok", "x", [], 5); restore()
+  assert.strictEqual(out.length, 0, "Orlando is not To the Lighthouse, and an unverified pick is hidden")
 })
 
 test("does not accept an Open Library cover for a different book", async () => {

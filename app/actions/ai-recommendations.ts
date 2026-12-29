@@ -5,6 +5,22 @@ import { createClient } from "@supabase/supabase-js"
 import { AI_MAX_RETRIES, AI_MAX_TOKENS_LARGE, AI_MAX_TOKENS_SMALL, boundExclude, checkQuery, previewStubText } from "@/lib/ai-bounds"
 import { GUEST_AI_LIMIT_MESSAGE, isDeviceId } from "@/lib/guest-ai"
 
+
+// The model sometimes returns a title a word off the real one: on 29 Dec it gave "The Lighthouse" for Virginia
+// Woolf, whose book is "To the Lighthouse", and the exact-title rule left that card with no cover on both lookups.
+// These normalise a title to its significant words and let a title that lost or gained a short word still match,
+// while the author gate stays exactly as strict as it was. Two multi-word titles must still agree word for word.
+const COVER_TITLE_STOPWORDS = new Set(["the", "a", "an", "to", "of", "and", "in", "on", "for", "with", "at", "by"])
+const coverTitleWords = (v: string) => (v || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter((w) => w && !COVER_TITLE_STOPWORDS.has(w))
+function coverTitleClose(candidate: string, want: string): boolean {
+  if (candidate === want) return true
+  const c = coverTitleWords(candidate), w = coverTitleWords(want)
+  if (!c.length || !w.length || Math.min(c.length, w.length) > 1) return false
+  const shared = w.filter((x) => c.includes(x)).length
+  return shared === Math.min(c.length, w.length) && Math.max(c.length, w.length) <= shared + 1
+}
+
 // Function to get a book cover image URL and Google Books ID
 async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string }> {
   try {
@@ -35,7 +51,7 @@ async function googleBookCover(title: string, author: string): Promise<{ cover: 
       const matches = data.items.filter((it: any) => {
         const info = it.volumeInfo || {}
         const authors = norm((info.authors || []).join(" "))
-        return base(info.title) === wantTitle && (!wantAuthors.length || wantAuthors.every((w) => authors.split(" ").includes(w)))
+        return coverTitleClose(base(info.title), wantTitle) && (!wantAuthors.length || wantAuthors.every((w) => authors.split(" ").includes(w)))
       })
       const year = (it: any) => Number.parseInt(String(it.volumeInfo?.publishedDate || "").slice(0, 4)) || 0
       const pool = matches
@@ -78,7 +94,7 @@ async function openLibraryCover(title: string, author: string): Promise<string> 
     return authorCache.get(key)!
   }
   const editionCover = async (e: any, d: any): Promise<string> => {
-    if (!e || base(e.title) !== base(title)) return ''
+    if (!e || !coverTitleClose(base(e.title), base(title))) return ''
     const languages = Array.isArray(e.languages) ? e.languages.map((l: any) => l?.key?.split('/').pop()) : e.language
     const cover = Array.isArray(e.covers) ? e.covers.find((n: any) => Number.isSafeInteger(n) && n > 0) : e.cover_i
     if (!Array.isArray(languages) || !languages.includes('eng') || !Number.isSafeInteger(cover) || cover <= 0) return ''
@@ -244,14 +260,21 @@ Do not include any text outside the JSON array.`,
       .slice(0, howMany)
       .map(({ on_topic, ...book }: any) => book)
 
-    // Add IDs and fetch cover images for each book
-    const booksWithCovers = await Promise.all(
+    // Add IDs and fetch cover images for each book, and check the pick is real while we are there. The owner's rule
+    // (14 Oct) is that every AI pick's title and author is verified against the catalogue before it renders; it was
+    // added after a paid test returned The Kiss Quotient under the wrong author. A Google Books match returns its id
+    // even when that edition has no image, and an Open Library match returns a cover only for an English edition of
+    // that title by that author. A pick with neither is in neither catalogue, so it is hidden rather than shown: on
+    // 29 Dec the model invented "The Eddystone Light" by Susan Cipriano (the real book is by F. Majdalany, 1960).
+    const booksWithCovers = (await Promise.all(
       recommendations.map(async (book: any) => {
         const { cover, googleId } = await getBookCoverUrl(book.title, book.author)
         const stableId = googleId || `ai-rec-${book.title}-${book.author}`.replace(/\s+/g, '-').toLowerCase()
-        return { ...book, id: stableId, cover }
+        return { ...book, id: stableId, cover, verified: !!googleId || !!cover }
       }),
-    )
+    )).filter((book: any) => book.verified || process.env.VERCEL_ENV === "preview").map(({ verified, ...book }: any) => book)
+    // Preview never reaches the model: its stand-in client returns a fixed list of real books, so there is nothing to
+    // verify and no reason to spend a catalogue lookup on it. The rule applies wherever a model answer is real.
 
     return booksWithCovers
   } catch (parseError) {
