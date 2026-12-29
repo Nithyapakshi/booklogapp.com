@@ -31,6 +31,24 @@ test("falls back to Open Library cover when Google is over its daily quota, with
   assert.strictEqual(out[0].cover, "https://covers.openlibrary.org/b/id/8858487-M.jpg")
 })
 
+test("a title one word off the real one still gets its cover when the author matches", async () => {
+  const f = async (u) => String(u).includes("googleapis")
+    ? json({ items: [{ id: "g1", volumeInfo: { title: "To the Lighthouse", authors: ["Virginia Woolf"], imageLinks: { thumbnail: "https://books.google.com/tl.jpg" }, publishedDate: "1927" } }] })
+    : json({ docs: [] })
+  const { mod, restore } = load(f, JSON.stringify([{ title: "The Lighthouse", author: "Virginia Woolf", description: "d", genre: "Fiction", on_topic: true }]))
+  const out = await mod.getAIBookRecommendations("tok", "books about lighthouses and the sea", [], 5); restore()
+  assert.strictEqual(out[0].cover, "https://books.google.com/tl.jpg", "The Lighthouse / Virginia Woolf is To the Lighthouse")
+})
+
+test("a one-word title still refuses a different book by the same author", async () => {
+  const f = async (u) => String(u).includes("googleapis")
+    ? json({ items: [{ id: "g2", volumeInfo: { title: "To the Lighthouse", authors: ["Virginia Woolf"], imageLinks: { thumbnail: "https://books.google.com/tl.jpg" } } }] })
+    : json({ docs: [] })
+  const { mod, restore } = load(f, JSON.stringify([{ title: "Orlando", author: "Virginia Woolf", description: "d", genre: "Fiction", on_topic: true }]))
+  const out = await mod.getAIBookRecommendations("tok", "x", [], 5); restore()
+  assert.strictEqual(out[0].cover, "", "Orlando is not To the Lighthouse")
+})
+
 test("does not accept an Open Library cover for a different book", async () => {
   const f = async (u) => String(u).includes("googleapis") ? json({}, 429) : json({ docs: [{ title: "Something Else", author_name: ["Other Person"], editions: {docs: [{title:"Something Else",language:["eng"],cover_i:1}]} }] })
   const { mod, restore } = load(f, JSON.stringify([{ title: "Shoe Dog", author: "Phil Knight", description: "d", genre: "g", on_topic: true }]))
