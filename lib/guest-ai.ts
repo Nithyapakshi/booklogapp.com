@@ -4,6 +4,10 @@
 
 export const GUEST_AI_DEVICE_KEY = "booklog-device"
 
+// Shown when the day's allowance is used up. It lives here, not in the action file: a "use server" module may
+// only export async functions.
+export const GUEST_AI_LIMIT_MESSAGE = "You have used today's free AI searches. Sign in to keep going."
+
 // 32 lower-case hex characters, the shape the database accepts.
 export function isDeviceId(value: unknown): boolean {
   return typeof value === "string" && /^[a-f0-9]{32}$/.test(value)
