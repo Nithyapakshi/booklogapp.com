@@ -307,7 +307,7 @@ export async function getGuestAIBookRecommendations(device: string, query: strin
     if (request === null) throw new Error("Ask AI request is empty or too long.")
     if (!isDeviceId(device)) throw new Error("Ask AI is not available here.")
     if (!(await guestAllowedToAsk(device))) throw new Error(GUEST_AI_LIMIT_MESSAGE)
-    return await recommendBooks(request, 5, [])
+    throw new Error("Preview-only forced failure, to screenshot the fallback") // THROWAWAY BRANCH: never merge
   } catch (error) {
     console.error("Guest Ask AI failed:", error instanceof Error ? error.message : String(error))
     throw error
