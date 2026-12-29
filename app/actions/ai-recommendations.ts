@@ -219,12 +219,19 @@ Do not include any text outside the JSON array.`,
       const requestText = request.split(/[.!?]\s+(?=(?:give|include|exclude|avoid|do not|don't|return|show|provide|explain|list|limit|use|please)\b)/i)[0].trim()
       const subject = requestText.match(/\b(?:books?\s+)?(?:about|on)\s+(.+?)[.!?]*$/i)?.[1]?.trim()
       // Genre and mood requests remain taste even when phrased "books about ...".
-      // Explicit subject requests still need a literal mention; this is a conservative guard.
-      const isTaste = !!subject && /^(?:(?:dark|literary|uplifting|heartwarming|feel good|character driven|slow burn|historical|psychological|gothic|romantic|dystopian|contemporary|epic|cozy)\s+)*(?:fiction|novels?|romance|fantasy|thrillers?|mystery|horror|comedy|humor|humour|sci fi|science fiction|magical realism)$/i.test(normText(subject))
-      const subjectWords = subject && !isTaste ? normText(subject).split(" ").filter(w => !["the", "a", "an"].includes(w)) : []
+      // A named subject ("Bezos", "Dark Matter", "J. R. R. Tolkien") is capitalised by the reader and keeps the
+      // literal mention gate below. A description ("lighthouses and the sea", "alien societies and gender") is
+      // written in lower case and is a taste request: demanding every one of its words in each blurb emptied the
+      // list for those, so the model's own on-topic answer stands instead.
+      const isNamedSubject = !!subject && /[A-Z]/.test(subject)
+      const isTaste = !!subject && (!isNamedSubject || /^(?:(?:dark|literary|uplifting|heartwarming|feel good|character driven|slow burn|historical|psychological|gothic|romantic|dystopian|contemporary|epic|cozy)\s+)*(?:fiction|novels?|romance|fantasy|thrillers?|mystery|horror|comedy|humor|humour|sci fi|science fiction|magical realism)$/i.test(normText(subject)))
+      // Filler words carry no subject, and a plural or singular form of the same word still mentions it.
+      const subjectStopwords = new Set(["the", "a", "an", "and", "or", "of", "with", "for", "to", "in", "on", "about", "by", "from", "at", "as"])
+      const subjectWords = subject && !isTaste ? normText(subject).split(" ").filter(w => w && !subjectStopwords.has(w)) : []
+      const mentionsWord = (hay: string[], w: string) => hay.includes(w) || (w.endsWith("s") ? hay.includes(w.slice(0, -1)) : hay.includes(`${w}s`))
       const recommendations = parsed
         .filter((b: any) => b && typeof b.title === "string" && typeof b.author === "string" && b.on_topic === true)
-        .filter((b: any) => !subjectWords.length || subjectWords.every(w => normText(`${b.title} ${b.description || ""}`).split(" ").includes(w)))
+        .filter((b: any) => !subjectWords.length || subjectWords.every(w => mentionsWord(normText(`${b.title} ${b.description || ""}`).split(" "), w)))
         .slice(0, howMany)
         .map(({ on_topic, ...book }: any) => book)
 
