@@ -28,6 +28,7 @@ const application = {
     "Ratings and private notes for each book",
     "Shareable recommendations shelf and profile link",
     "Book recommendations based on your library and reading mood",
+    "Goodreads library import from a CSV export",
     "CSV export of your library",
   ],
 }
@@ -117,7 +118,7 @@ export default function HomePage() {
       <HomeSections />
       <footer className={styles.footer}>
         <span>© {new Date().getFullYear()} BookLog</span>
-        <span><Link href="/goodreads-alternative">Moving from Goodreads?</Link> · <Link href="/privacy">Privacy</Link></span>
+        <span><Link href="/goodreads-alternative">Moving from Goodreads?</Link> · <Link href="/best-book-tracker-app">Book tracker app</Link> · <Link href="/share-book-recommendations">Share recommendations</Link> · <Link href="/privacy">Privacy</Link></span>
       </footer>
     </div>
   )

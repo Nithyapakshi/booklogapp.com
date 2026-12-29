@@ -3,6 +3,7 @@ import home from "@/app/home/home.module.css"
 import styles from "@/app/goodreads-alternative/page.module.css"
 import own from "./comparison-landing.module.css"
 import { LANDING_LINKS, type ComparisonPage } from "@/lib/comparison-pages"
+import QuickAnswers from "@/components/quick-answers"
 import { organization, webApplication, jsonLd } from "@/lib/structured-data"
 
 // Shared layout for the comparison landing pages. Server-rendered, static, no data or sign-in.
@@ -88,6 +89,8 @@ export default function ComparisonLanding({ page }: { page: ComparisonPage }) {
             ))}
           </ol>
         </section>
+
+        {page.answers && <QuickAnswers id={`${id}-answers`} answers={page.answers} />}
 
         <section className={styles.closing}>
           <div>

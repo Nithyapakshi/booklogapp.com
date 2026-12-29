@@ -15,7 +15,7 @@ const MASKS: [RegExp, string][] = [
 const KNOWN_TOP = new Set([
   "actions", "api", "auth", "best-book-tracker-app", "bookmory-alternative", "books", "demo", "feedback",
   "forgot-password", "goodreads-alternative", "home", "learn-more", "login", "privacy", "profile",
-  "reset-password", "s", "settings", "signup", "storygraph-alternative", "u", "unsubscribe",
+  "reset-password", "s", "settings", "share-book-recommendations", "signup", "storygraph-alternative", "u", "unsubscribe",
 ])
 
 export function cleanAnalyticsUrl(raw: string): string {

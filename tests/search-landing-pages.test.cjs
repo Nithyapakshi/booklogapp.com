@@ -1,7 +1,7 @@
 // Search growth (1 Dec 2026): comparison landing pages, structured data and sitemap dates.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs')
 const read = path => fs.readFileSync(path, 'utf8')
-const PAGES = ['storygraph-alternative', 'bookmory-alternative', 'best-book-tracker-app']
+const PAGES = ['storygraph-alternative', 'bookmory-alternative', 'best-book-tracker-app', 'share-book-recommendations']
 
 test('each comparison page is a static, server-rendered page with its own canonical', () => {
   for (const p of PAGES) {
@@ -57,4 +57,27 @@ test('structured data: Organization and WebApplication with facts only, escaped,
 test('new page names are reserved, so shared-book links can never collide with them', () => {
   const s = read('lib/public-share-path.ts')
   for (const p of PAGES) assert.ok(s.includes(`'${p}'`), p)
+})
+
+test('every page name is known to analytics, and landing pages link onward', () => {
+  for (const p of PAGES) assert.ok(read('lib/analytics-redact.ts').includes(`"${p}"`), p)
+  assert.ok(read('app/goodreads-alternative/page.tsx').includes('LANDING_LINKS.filter'))
+})
+
+test('quick answers are visible text and feed the FAQPage data from the same list', () => {
+  const c = read('components/quick-answers.tsx')
+  assert.ok(c.includes('"FAQPage"') && c.includes('jsonLd(faq)'))
+  assert.ok(c.includes('{a.question}') && c.includes('{a.answer}'))
+  assert.equal(c.includes('"use client"'), false)
+  assert.ok(read('app/goodreads-alternative/page.tsx').includes('answers={GOODREADS_ANSWERS}'))
+  assert.ok(read('components/comparison-landing.tsx').includes('answers={page.answers}'))
+})
+
+test('llms.txt lists exactly the public pages plus signup, and only live, plain facts', () => {
+  const s = read('public/llms.txt')
+  const listed = [...s.matchAll(/\]\(https:\/\/www\.booklogapp\.com([^)]*)\)/g)].map(m => m[1]).sort()
+  const paths = /PUBLIC_DISCOVERY_PATHS = \[([^\]]*)\]/.exec(read('lib/public-discovery.ts'))[1].match(/\/[a-z-]+/g)
+  assert.deepEqual(listed, [...paths, '/signup'].sort())
+  assert.ok(s.includes('currently free') && s.includes('Goodreads import') && s.includes('CSV export'))
+  for (const forbidden of [/annual/i, /reading goal/i, /no ads|ad-free/i, /kindle/i, /libby/i, /best /i, /free forever/i]) assert.doesNotMatch(s, forbidden)
 })

@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [{
       userAgent: "*",
-      allow: ["/", "/home", "/goodreads-alternative", "/storygraph-alternative", "/bookmory-alternative", "/best-book-tracker-app", "/privacy"],
+      allow: ["/", "/home", "/goodreads-alternative", "/storygraph-alternative", "/bookmory-alternative", "/best-book-tracker-app", "/share-book-recommendations", "/privacy"],
       disallow: ["/actions", "/api", "/auth", "/books", "/dashboard", "/demo", "/feedback", "/forgot-password", "/login", "/profile", "/reset-password", "/s/", "/settings", "/signup", "/u/", "/unsubscribe"],
     }],
     sitemap: `${PUBLIC_ORIGIN}/sitemap.xml`,

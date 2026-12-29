@@ -26,6 +26,7 @@
 .step{display:flex;gap:16px;align-items:flex-start}
 .stepNum{flex:none;width:36px;height:36px;border-radius:999px;background:var(--home-ink);color:var(--bl-faf7f2);display:flex;align-items:center;justify-content:center;font-weight:600}
 .stepTitle{font-size:16px;color:var(--home-ink)}
+.answerTitle{font:600 16px/1.4 Arial,sans-serif;margin:0;color:var(--home-ink)}
 .stepText{font-size:14px;line-height:1.6;margin:6px 0 0;color:var(--home-muted)}
 .closing{background:var(--home-library);border-radius:16px;padding:40px 32px;margin-bottom:48px;display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:center}
 .closingTitle{font:normal 30px/1.15 Georgia,serif;margin:0 0 8px}
