@@ -207,8 +207,8 @@ export function GuestFind() {
 
   const searchForm = (
     <form onSubmit={submit} role="search" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <label htmlFor="find-q" style={{ fontSize: 14, fontWeight: 600, color: INK }}>Title or author</label>
-      <input id="find-q" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Try Jane Eyre" autoComplete="off" maxLength={200}
+      <label htmlFor="find-q" style={{ fontSize: 14, fontWeight: 600, color: INK }}>Title, author or a description</label>
+      <input id="find-q" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Try Jane Eyre, or describe what you feel like" autoComplete="off" maxLength={200}
         style={{ height: 52, width: "100%", boxSizing: "border-box", border: `1.5px solid ${AMBER}`, borderRadius: 8, background: "var(--bl-fff)", color: INK, fontSize: 16, padding: "0 14px", ...sans }} />
       <button type="submit" style={primary}>Find a book</button>
     </form>
