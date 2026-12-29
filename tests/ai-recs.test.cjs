@@ -51,6 +51,7 @@ test("a title one word off the real one still gets its cover when the author mat
   const { mod, restore } = load(f, JSON.stringify([{ title: "The Lighthouse", author: "Virginia Woolf", description: "d", genre: "Fiction", on_topic: true }]))
   const out = await mod.getAIBookRecommendations("tok", "books about lighthouses and the sea", [], 5); restore()
   assert.strictEqual(out[0].cover, "https://books.google.com/tl.jpg", "The Lighthouse / Virginia Woolf is To the Lighthouse")
+  assert.strictEqual(out[0].title, "To the Lighthouse", "the card shows the catalogue's title, not the model's")
 })
 
 test("a one-word title still refuses a different book by the same author", async () => {

@@ -22,7 +22,7 @@ function coverTitleClose(candidate: string, want: string): boolean {
 }
 
 // Function to get a book cover image URL and Google Books ID
-async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string }> {
+async function googleBookCover(title: string, author: string): Promise<{ cover: string; googleId: string; matchedTitle: string }> {
   try {
     const query = encodeURIComponent(`${title} ${author}`)
     const url = `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=10&key=${process.env.GOOGLE_BOOKS_SERVER_KEY || process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY}`
@@ -55,19 +55,22 @@ async function googleBookCover(title: string, author: string): Promise<{ cover: 
       })
       const year = (it: any) => Number.parseInt(String(it.volumeInfo?.publishedDate || "").slice(0, 4)) || 0
       const pool = matches
-      if (!pool.length) return { cover: "", googleId: "" }
+      if (!pool.length) return { cover: "", googleId: "", matchedTitle: "" }
       const item = [...pool].sort((a: any, b: any) =>
         Number(!!b.volumeInfo?.imageLinks?.thumbnail) - Number(!!a.volumeInfo?.imageLinks?.thumbnail) || year(b) - year(a))[0]
       return {
         cover: item.volumeInfo.imageLinks?.thumbnail ?? "",
         googleId: item.id ?? "",
+        // The catalogue's own title is what the card should show: the model answered "The Lighthouse" for Virginia
+        // Woolf, and the edition that matched is "To the Lighthouse" (owner, 29 Dec).
+        matchedTitle: typeof item.volumeInfo.title === "string" ? item.volumeInfo.title : "",
       }
     }
 
-    return { cover: "", googleId: "" }
+    return { cover: "", googleId: "", matchedTitle: "" }
   } catch (error) {
     console.error("Error fetching book cover:", error)
-    return { cover: "", googleId: "" }
+    return { cover: "", googleId: "", matchedTitle: "" }
   }
 }
 
@@ -137,10 +140,10 @@ async function openLibraryCover(title: string, author: string): Promise<string> 
   } catch { return '' }
 }
 
-async function getBookCoverUrl(title: string, author: string): Promise<{ cover: string; googleId: string }> {
+async function getBookCoverUrl(title: string, author: string): Promise<{ cover: string; googleId: string; matchedTitle: string }> {
   const g = await googleBookCover(title, author)
   if (g.cover) return g
-  return { cover: await openLibraryCover(title, author), googleId: g.googleId }
+  return { cover: await openLibraryCover(title, author), googleId: g.googleId, matchedTitle: g.matchedTitle }
 }
 
 type MessagesClient = { messages: { create: (args: any) => Promise<{ content: { type: string; text?: string }[] }> } }
@@ -268,9 +271,11 @@ Do not include any text outside the JSON array.`,
     // 29 Dec the model invented "The Eddystone Light" by Susan Cipriano (the real book is by F. Majdalany, 1960).
     const booksWithCovers = (await Promise.all(
       recommendations.map(async (book: any) => {
-        const { cover, googleId } = await getBookCoverUrl(book.title, book.author)
+        const { cover, googleId, matchedTitle } = await getBookCoverUrl(book.title, book.author)
         const stableId = googleId || `ai-rec-${book.title}-${book.author}`.replace(/\s+/g, '-').toLowerCase()
-        return { ...book, id: stableId, cover, verified: !!googleId || !!cover }
+        // Show the catalogue's title when it matched a different one, so a card never carries a title no catalogue has.
+        const shownTitle = matchedTitle && matchedTitle.trim() ? matchedTitle : book.title
+        return { ...book, title: shownTitle, id: stableId, cover, verified: !!googleId || !!cover }
       }),
     )).filter((book: any) => book.verified || process.env.VERCEL_ENV === "preview").map(({ verified, ...book }: any) => book)
     // Preview never reaches the model: its stand-in client returns a fixed list of real books, so there is nothing to
