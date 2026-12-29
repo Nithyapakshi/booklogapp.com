@@ -70,7 +70,7 @@ async function googleBookCover(title: string, author: string): Promise<{ cover: 
     return { cover: "", googleId: "" }
   } catch (error) {
     console.error("Error fetching book cover:", error)
-    return { cover: "", googleId: "" }
+    return { cover: "", googleId: "", matchedTitle: "" }
   }
 }
 
