@@ -50,6 +50,19 @@ function BigBook({ book }: { book: GuestBook }) {
   </div>
 }
 
+
+// After the model has failed twice, the catalogue can still answer with the books closest to what was typed: the
+// longest meaningful words, tried one at a time, at most three results. It is not a substitute for a real answer,
+// it is just something to look at instead of an error message (owner, 29 Dec).
+const CLOSE_STOPWORDS = new Set(["the", "and", "for", "with", "that", "this", "about", "book", "books", "novel", "novels", "read", "reading", "like", "some", "from", "have", "want", "story", "stories", "feel", "feels", "something", "anything", "good", "great", "best", "you", "your", "them", "they", "give", "find"])
+async function closestBooks(q: string): Promise<BookSearchResult[]> {
+  const words = q.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w.length > 3 && !CLOSE_STOPWORDS.has(w))
+  for (const w of words.slice(0, 3)) {
+    try { const found = await searchGuestBooks(w); if (found.length) return found.slice(0, 3) } catch {}
+  }
+  return []
+}
+
 type Phase = "search" | "book" | "checking" | "saving" | "saved" | "already" | "failed" | "resume" | "signed_out_resume"
 
 export function GuestFind() {
@@ -66,6 +79,7 @@ export function GuestFind() {
   const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "empty" | "error" | "ai_failed">("idle")
   const [ai, setAi] = useState(false)              // results came from Ask AI, not the catalogue
   const [aiLeft, setAiLeft] = useState<number | null>(null)
+  const [close, setClose] = useState<BookSearchResult[]>([])   // catalogue books shown when the model failed twice
   const [attempt, setAttempt] = useState(0)
   const [book, setBook] = useState<GuestBook | null>(null)
   const [phase, setPhase] = useState<Phase>(nonce ? "checking" : "search")
@@ -90,9 +104,23 @@ export function GuestFind() {
         setSearchState(found.length ? "done" : "empty")
       }, async () => {
         if (!active) return
-        setResults([]); setSearchState("ai_failed")
+        setResults([]); setClose([]); setSearchState("ai_failed")
         const left = await guestAILeft(device)
         if (active) setAiLeft(left)
+        // A used-up allowance answers the same way every time, so it is not worth a retry.
+        if (left === 0) return
+        // One retry, then a few close books from the catalogue rather than an error (owner, 29 Dec).
+        try {
+          const again = await getGuestAIBookRecommendations(device, q)
+          if (!active) return
+          if (again.length) {
+            setResults(again.map((b: any) => ({ id: b.id, title: b.title, author: b.author, cover: b.cover || "", genre: b.genre, description: b.description })))
+            setSearchState("done")
+            return
+          }
+        } catch {}
+        if (!active) return
+        setClose(await closestBooks(q))
       })
       return () => { active = false }
     }
@@ -238,14 +266,24 @@ export function GuestFind() {
       {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>Searching...</p>}
       {searchState === "empty" && <Note tone="info" title={`No books found for "${q}"`}>Check the spelling, or try the author.</Note>}
       {searchState === "ai_failed" && (aiLeft === 0
-        ? <><Note tone="info" title="That is today's free AI searches used">Sign in and you can keep asking.</Note>
+        ? <><Note tone="info" title="That is today's free searches used">Sign in and you can keep asking.</Note>
           <Link href="/signup" style={primary}>Create a free account</Link></>
-        : <><Note tone="bad" title="Ask AI is not answering right now">Your words are still in the box. Please try again in a minute.</Note>
-          <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>)}
+        : close.length
+          ? <><Note tone="info" title="No suggestions from that just now">Here are the closest books in BookLog.</Note>
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+              {close.map(r => { const g = toGuestBook(r); return <li key={r.id}>
+                <button type="button" onClick={() => { setBook(g); setPhase("book"); window.scrollTo({ top: 0 }) }} style={{ display: "flex", gap: 14, alignItems: "center", width: "100%", textAlign: "left", background: "var(--bl-fff)", border: `1px solid ${LINE}`, borderRadius: 10, padding: 12, cursor: "pointer", color: INK, ...sans }}>
+                  <Cover book={g} width={46} />
+                  <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span style={{ fontSize: 18, ...serif }}>{g.title}</span><span style={{ fontSize: 13, color: MUTED }}>{g.author}</span></span>
+                </button></li> })}
+            </ul>
+            <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>
+          : <><Note tone="info" title="No suggestions right now">Your words are still in the box. Please try again in a minute.</Note>
+            <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>)}
       {searchState === "error" && <><Note tone="bad" title="Search is not working right now">Your words are still in the box. Please try again in a minute.</Note>
         <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>}
       {searchState === "done" && <>
-        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: MUTED }}>{ai ? `Ask AI suggests ${results.length} ${results.length === 1 ? "book" : "books"}` : `${results.length} ${results.length === 1 ? "book" : "books"} found`}</h2>
+        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: MUTED }}>{ai ? `${results.length} ${results.length === 1 ? "book" : "books"} to try` : `${results.length} ${results.length === 1 ? "book" : "books"} found`}</h2>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {results.map(r => { const g = toGuestBook(r); return <li key={r.id}>
             <button type="button" onClick={() => { setBook(g); setPhase("book"); window.scrollTo({ top: 0 }) }} style={{ display: "flex", gap: 14, alignItems: "center", width: "100%", textAlign: "left", background: "var(--bl-fff)", border: `1px solid ${LINE}`, borderRadius: 10, padding: 12, cursor: "pointer", color: INK, ...sans }}>
