@@ -13,6 +13,9 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { useBooks } from "@/lib/book-context"
 import { sameBook } from "@/lib/book-identity"
 import { searchGuestBooks, type BookSearchResult } from "@/lib/google-books-api"
+import { readsLikePhrase } from "@/lib/search-intent"
+import { getGuestAIBookRecommendations, guestAILeft } from "@/app/actions/ai-recommendations"
+import { guestDeviceId } from "@/lib/guest-ai"
 import { track } from "@/lib/usage"
 import { guestNonceFromReturn, guestReturnPath, matchGuestSave, newNonce, readGuestSave, writeGuestSave, type GuestBook } from "@/lib/guest-save"
 
@@ -60,7 +63,9 @@ export function GuestFind() {
 
   const [query, setQuery] = useState(q)
   const [results, setResults] = useState<BookSearchResult[]>([])
-  const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "empty" | "error">("idle")
+  const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "empty" | "error" | "ai_failed">("idle")
+  const [ai, setAi] = useState(false)              // results came from Ask AI, not the catalogue
+  const [aiLeft, setAiLeft] = useState<number | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [book, setBook] = useState<GuestBook | null>(null)
   const [phase, setPhase] = useState<Phase>(nonce ? "checking" : "search")
@@ -70,9 +75,28 @@ export function GuestFind() {
   // Search runs when the reader taps Find a book (the address carries ?q=), not on every keystroke.
   useEffect(() => {
     setQuery(q)
-    if (q.trim().length < 2) { setResults([]); setSearchState("idle"); return }
+    if (q.trim().length < 2) { setResults([]); setSearchState("idle"); setAi(false); return }
     let active = true
     setSearchState("loading")
+    // Signed out, and the box reads like a description rather than a title or an author: ask AI. The catalogue
+    // only matches titles and authors, so a phrase there is a dead end, and the dead end lands exactly when the
+    // visitor has shown intent. Signed-in readers already have Ask AI on their shelf page.
+    if (!user && readsLikePhrase(q)) {
+      setAi(true)
+      const device = guestDeviceId()
+      getGuestAIBookRecommendations(device, q).then(found => {
+        if (!active) return
+        setResults(found.map((b: any) => ({ id: b.id, title: b.title, author: b.author, cover: b.cover || "", genre: b.genre, description: b.description })))
+        setSearchState(found.length ? "done" : "empty")
+      }, async () => {
+        if (!active) return
+        setResults([]); setSearchState("ai_failed")
+        const left = await guestAILeft(device)
+        if (active) setAiLeft(left)
+      })
+      return () => { active = false }
+    }
+    setAi(false)
     searchGuestBooks(q).then(found => {
       if (!active) return
       const seen = new Set<string>()
@@ -80,7 +104,7 @@ export function GuestFind() {
       setResults(unique); setSearchState(unique.length ? "done" : "empty")
     }, () => { if (active) { setResults([]); setSearchState("error") } })
     return () => { active = false }
-  }, [q, attempt])
+  }, [q, attempt, user])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -213,10 +237,15 @@ export function GuestFind() {
       {searchState === "idle" && !nonce && <p style={{ margin: 0, fontSize: 13, color: MUTED }}>No account needed to look.</p>}
       {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>Searching...</p>}
       {searchState === "empty" && <Note tone="info" title={`No books found for "${q}"`}>Check the spelling, or try the author.</Note>}
+      {searchState === "ai_failed" && (aiLeft === 0
+        ? <><Note tone="info" title="That is today's free AI searches used">Sign in and you can keep asking.</Note>
+          <Link href="/signup" style={primary}>Create a free account</Link></>
+        : <><Note tone="bad" title="Ask AI is not answering right now">Your words are still in the box. Please try again in a minute.</Note>
+          <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>)}
       {searchState === "error" && <><Note tone="bad" title="Search is not working right now">Your words are still in the box. Please try again in a minute.</Note>
         <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>}
       {searchState === "done" && <>
-        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: MUTED }}>{results.length} {results.length === 1 ? "book" : "books"} found</h2>
+        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: MUTED }}>{ai ? `Ask AI suggests ${results.length} ${results.length === 1 ? "book" : "books"}` : `${results.length} ${results.length === 1 ? "book" : "books"} found`}</h2>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {results.map(r => { const g = toGuestBook(r); return <li key={r.id}>
             <button type="button" onClick={() => { setBook(g); setPhase("book"); window.scrollTo({ top: 0 }) }} style={{ display: "flex", gap: 14, alignItems: "center", width: "100%", textAlign: "left", background: "var(--bl-fff)", border: `1px solid ${LINE}`, borderRadius: 10, padding: 12, cursor: "pointer", color: INK, ...sans }}>
@@ -224,7 +253,7 @@ export function GuestFind() {
               <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span style={{ fontSize: 18, ...serif }}>{g.title}</span><span style={{ fontSize: 13, color: MUTED }}>{g.author}</span></span>
             </button></li> })}
         </ul>
-        <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Not here? Check the spelling or try the author.</p>
+        <p style={{ margin: 0, fontSize: 14, color: MUTED }}>{ai ? "Sign in only when you want to save one." : "Not here? Check the spelling or try the author."}</p>
       </>}
       {!user && searchState !== "idle" && <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Ready to start anyway? <Link href="/signup" style={linkStyle}>Create account</Link></p>}
     </>
