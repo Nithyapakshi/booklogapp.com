@@ -126,20 +126,18 @@ export function GuestFind() {
           if (found.length) { setResults(found.map(toResult)); setSearchState("done"); return }
           // The model answered with nothing that checked out. Asking again rarely helps and costs a search.
           return fallBack(false)
-        } catch {}
+        } catch (e) {
+          // After the deadline the first call is still running, and Next.js runs server actions one at a time,
+          // so asking how many searches are left would wait behind it. A slow answer is never the limit.
+          if (e instanceof Error && e.message === "timed out") { if (active) fallBack(false); return }
+        }
         if (!active) return
         const left = await guestAILeft(device).catch(() => null)
         if (!active) return
         setAiLeft(left)
-        // A used-up allowance answers the same way every time, so it is not worth a retry.
-        if (left === 0) return fallBack(true)
-        // One retry, then the catalogue (owner, 29 and 30 Dec).
-        try {
-          const again = await withDeadline(getGuestAIBookRecommendations(device, q))
-          if (!active) return
-          if (again.length) { setResults(again.map(toResult)); setSearchState("done"); return }
-        } catch {}
-        return fallBack(false)
+        // No automatic retry (owner, 30 Dec): a second attempt doubled the wait and the charge on the allowance.
+        // The reader can ask again with "Try AI suggestions again" under the catalogue books.
+        return fallBack(left === 0)
       })()
       return () => { active = false }
     }
@@ -282,7 +280,7 @@ export function GuestFind() {
       {nonce && user && <Note tone="info" title="You are signed in">Find your book again to save it.</Note>}
       {searchForm}
       {searchState === "idle" && !nonce && <p style={{ margin: 0, fontSize: 13, color: MUTED }}>No account needed to look.</p>}
-      {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>{ai ? "Finding books that match your description. This can take up to 15 seconds." : "Searching..."}</p>}
+      {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>{ai ? "Finding books that match your description. This can take up to 30 seconds." : "Searching..."}</p>}
       {searchState === "empty" && <Note tone="info" title={`No books found for "${q}"`}>Check the spelling, or try the author.</Note>}
       {searchState === "ai_failed" && (limitHit || aiLeft === 0
         ? <><Note tone="info" title="You have used today's free AI searches">Create a free account to keep searching.</Note>
