@@ -1,10 +1,12 @@
 // App routes win over the dynamic book route. Keep in sync with the SQL guard.
 // Some names belong to old debug and test pages that have been removed. They stay reserved so no share link can take them.
 export const RESERVED_SHARE_SLUGS = ['feedback','actions','api','auth','books','home','privacy','profile','settings','signup','login','forgot-password','reset-password','s','u','learn-more','goodreads-alternative','storygraph-alternative','bookmory-alternative','best-book-tracker-app','share-book-recommendations','dashboard','test','debug','minimal','favicon-ico','robots-txt','sitemap-xml','basic-dashboard','direct-login','env-check','env-debug','file-check','schema-check','simple-dashboard','simple-test','style-test','supabase-connect-test','unsubscribe','demo']
+// /book/<slug> belongs to the public book pages. Only the exact word is taken: "book-..." share links keep working.
+const BOOK_PAGES = 'book'
 export function publicBookSlug(title: string, author?: string): string {
   let slug = [title,author].filter(Boolean).join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,190).replace(/-$/,'') || 'shared-book'
   // Include all static directories, including future additions, in reserved-route tests.
-  if (RESERVED_SHARE_SLUGS.some(s=>slug===s || slug.startsWith(s+'-'))) slug='book-'+slug
+  if (RESERVED_SHARE_SLUGS.some(s=>slug===s || slug.startsWith(s+'-')) || slug===BOOK_PAGES) slug='book-'+slug
   return slug
 }
 // Lossless encoding of the existing UUID, not a new identifier or shorter token.
@@ -25,6 +27,6 @@ export function tokenFromShareCode(code: string): string | null {
 export function codedSharePath(title: string, token: string): string { return `/${publicBookSlug(title)}/${shareCode(token)}` }
 export function parseCodedSave(value: string | null | undefined): {slug:string;token:string} | null {
   const m=/^\/([a-z0-9][a-z0-9-]{0,199})\/([A-Za-z0-9_-]{22})\?save=1$/.exec(value||"")
-  if (!m || m[0]!==value || RESERVED_SHARE_SLUGS.some(s=>m[1]===s||m[1].startsWith(s+"-"))) return null
+  if (!m || m[0]!==value || m[1]===BOOK_PAGES || RESERVED_SHARE_SLUGS.some(s=>m[1]===s||m[1].startsWith(s+"-"))) return null
   const token=tokenFromShareCode(m[2]); return token?{slug:m[1],token}:null
 }
