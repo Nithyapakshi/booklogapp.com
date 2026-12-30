@@ -43,8 +43,13 @@ test('the find page asks AI for a description, signed out, and keeps the plain n
   assert.match(s, /Check the spelling, or try the author\./, 'a title miss still gets the spelling hint')
   assert.match(s, /Sign in only when you want to save one\./, 'saving is what needs an account')
   // 30 Dec launch fixes: five free searches, no dead wall, and Google's own results instead of a false zero.
-  assert.match(s, /You have used today's free AI searches/)
-  assert.match(s, /Create a free account to keep searching\. Meanwhile, these books match your words\./, 'the limit shows books, not a wall')
+  // 30 Dec, owner's wording: a used allowance is one short tappable line, with the books still shown below.
+  assert.match(s, /Create a free account to search more books<\/Link>/, 'the used allowance is one short link, not a paragraph')
+  assert.doesNotMatch(s, /Create a free account to keep searching/, 'the long allowance sentence is gone')
+  // 30 Dec, owner's wording: a signed-in miss points at Discover and carries the typed words instead of dead-ending.
+  assert.match(s, /Search more books with AI<\/Link>/, 'a signed-in miss offers one link to Ask AI')
+  assert.match(s, /\/books\?section=discover&ask=\$\{encodeURIComponent\(q\)\}/, 'the link carries the typed words')
+  assert.doesNotMatch(s, /Ask AI on your shelf for a description like this\./, 'the old shelf line is gone')
   assert.equal((s.match(/getGuestAIBookRecommendations\(device, q\)/g) || []).length, 1, 'one AI call per search, no automatic retry')
   assert.match(s, /return fallBack\(left === 0\)/, 'a failure goes to the catalogue, worded for a used allowance')
   assert.match(s, /Try AI suggestions again/, 'the reader can ask again by hand')
