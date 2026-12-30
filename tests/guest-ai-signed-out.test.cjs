@@ -59,3 +59,14 @@ test('the migration is additive and only anon and authenticated may call the cap
   assert.match(sql, /security definer set search_path = ''/)
   assert.match(sql, /return greatest\(3 - coalesce\(used, 0\), 0\)/)
 })
+
+test('30 Dec: the allowance is five a day, and only the guest objects change', () => {
+  const m = read('supabase/migrations/20261230_guest_ai_five.sql')
+  assert.match(m, /drop constraint guest_ai_calls_calls_check;\nalter table public\.guest_ai_calls add constraint guest_ai_calls_calls_check check \(calls between 1 and 5\)/)
+  assert.match(m, /where g\.calls < 5/, 'the sixth request is refused atomically')
+  assert.match(m, /return greatest\(5 - coalesce\(used, 0\), 0\)/)
+  assert.doesNotMatch(m, /drop (table|function|policy)/i)
+  assert.doesNotMatch(m, /alter table (?!public\.guest_ai_calls)/i, 'no other table is touched')
+  assert.doesNotMatch(m, /^\s*(grant|revoke)\s/im, 'grants stay as they are')
+  assert.equal((m.match(/security definer set search_path = ''/g) || []).length, 2)
+})

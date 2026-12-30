@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useBooks } from "@/lib/book-context"
 import { sameBook } from "@/lib/book-identity"
-import { searchGuestBooks, type BookSearchResult } from "@/lib/google-books-api"
+import { searchBooksRaw, searchGuestBooks, type BookSearchResult } from "@/lib/google-books-api"
 import { readsLikePhrase } from "@/lib/search-intent"
 import { getGuestAIBookRecommendations, guestAILeft } from "@/app/actions/ai-recommendations"
 import { guestDeviceId } from "@/lib/guest-ai"
@@ -51,16 +51,25 @@ function BigBook({ book }: { book: GuestBook }) {
 }
 
 
-// After the model has failed twice, the catalogue can still answer with the books closest to what was typed: the
-// longest meaningful words, tried one at a time, at most three results. It is not a substitute for a real answer,
-// it is just something to look at instead of an error message (owner, 29 Dec).
-const CLOSE_STOPWORDS = new Set(["the", "and", "for", "with", "that", "this", "about", "book", "books", "novel", "novels", "read", "reading", "like", "some", "from", "have", "want", "story", "stories", "feel", "feels", "something", "anything", "good", "great", "best", "you", "your", "them", "they", "give", "find"])
-async function closestBooks(q: string): Promise<BookSearchResult[]> {
-  const words = q.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w.length > 3 && !CLOSE_STOPWORDS.has(w))
-  for (const w of words.slice(0, 3)) {
-    try { const found = await searchGuestBooks(w); if (found.length) return found.slice(0, 3) } catch {}
-  }
-  return []
+// When Ask AI gives nothing (a failure twice, an empty answer, or the day's allowance used), the catalogue still
+// answers in Google's own relevance order. The usual title-and-author rule (75% of the words in the title or
+// author) is relaxed here because the words describe a book rather than name one; Google matches them against
+// descriptions too. A handful of books to look at beats a false "nothing found" (owner, 30 Dec).
+export const GUEST_FALLBACK_MAX = 8
+async function describedBooks(q: string): Promise<BookSearchResult[]> {
+  const found = await searchBooksRaw(q, undefined, true)
+  const seen = new Set<string>()
+  return found.filter(b => {
+    if (!b.title?.trim()) return false
+    const k = `${b.title.trim().toLowerCase()}||${(b.author || "").trim().toLowerCase()}`
+    if (seen.has(k)) return false
+    seen.add(k); return true
+  }).slice(0, GUEST_FALLBACK_MAX)
+}
+// A server action has no deadline of its own in the browser; past this the search counts as failed.
+const AI_WAIT_MS = 30_000
+function withDeadline<T>(p: Promise<T>): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timed out")), AI_WAIT_MS))])
 }
 
 type Phase = "search" | "book" | "checking" | "saving" | "saved" | "already" | "failed" | "resume" | "signed_out_resume"
@@ -76,10 +85,10 @@ export function GuestFind() {
 
   const [query, setQuery] = useState(q)
   const [results, setResults] = useState<BookSearchResult[]>([])
-  const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "empty" | "error" | "ai_failed">("idle")
+  const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "empty" | "error" | "ai_failed" | "fallback">("idle")
   const [ai, setAi] = useState(false)              // results came from Ask AI, not the catalogue
   const [aiLeft, setAiLeft] = useState<number | null>(null)
-  const [close, setClose] = useState<BookSearchResult[]>([])   // catalogue books shown when the model failed twice
+  const [limitHit, setLimitHit] = useState(false)   // the day's AI allowance is used up on this device
   const [attempt, setAttempt] = useState(0)
   const [book, setBook] = useState<GuestBook | null>(null)
   const [phase, setPhase] = useState<Phase>(nonce ? "checking" : "search")
@@ -96,32 +105,40 @@ export function GuestFind() {
     // only matches titles and authors, so a phrase there is a dead end, and the dead end lands exactly when the
     // visitor has shown intent. Signed-in readers already have Ask AI on their shelf page.
     if (!user && readsLikePhrase(q)) {
-      setAi(true)
+      setAi(true); setLimitHit(false); setAiLeft(null)
       const device = guestDeviceId()
-      getGuestAIBookRecommendations(device, q).then(found => {
+      const toResult = (b: any): BookSearchResult => ({ id: b.id, title: b.title, author: b.author, cover: b.cover || "", genre: b.genre, description: b.description })
+      // Catalogue books in Google's order, with the sign-up prompt beside them. Never a silent literal match.
+      const fallBack = async (limit: boolean) => {
         if (!active) return
-        setResults(found.map((b: any) => ({ id: b.id, title: b.title, author: b.author, cover: b.cover || "", genre: b.genre, description: b.description })))
-        setSearchState(found.length ? "done" : "empty")
-      }, async () => {
+        setLimitHit(limit); setAi(false)
+        let found: BookSearchResult[] = []
+        try { found = await describedBooks(q) } catch {}
         if (!active) return
-        setResults([]); setClose([]); setSearchState("ai_failed")
-        const left = await guestAILeft(device)
-        if (active) setAiLeft(left)
-        // A used-up allowance answers the same way every time, so it is not worth a retry.
-        if (left === 0) return
-        // One retry, then a few close books from the catalogue rather than an error (owner, 29 Dec).
+        setResults(found)
+        setSearchState(found.length ? "fallback" : "ai_failed")
+        track("guest.search_fallback", { reason: limit ? "limit" : "no_answer", books: found.length })
+      }
+      void (async () => {
         try {
-          const again = await getGuestAIBookRecommendations(device, q)
+          const found = await withDeadline(getGuestAIBookRecommendations(device, q))
           if (!active) return
-          if (again.length) {
-            setResults(again.map((b: any) => ({ id: b.id, title: b.title, author: b.author, cover: b.cover || "", genre: b.genre, description: b.description })))
-            setSearchState("done")
-            return
-          }
-        } catch {}
+          if (found.length) { setResults(found.map(toResult)); setSearchState("done"); return }
+          // The model answered with nothing that checked out. Asking again rarely helps and costs a search.
+          return fallBack(false)
+        } catch (e) {
+          // After the deadline the first call is still running, and Next.js runs server actions one at a time,
+          // so asking how many searches are left would wait behind it. A slow answer is never the limit.
+          if (e instanceof Error && e.message === "timed out") { if (active) fallBack(false); return }
+        }
         if (!active) return
-        setClose(await closestBooks(q))
-      })
+        const left = await guestAILeft(device).catch(() => null)
+        if (!active) return
+        setAiLeft(left)
+        // No automatic retry (owner, 30 Dec): a second attempt doubled the wait and the charge on the allowance.
+        // The reader can ask again with "Try AI suggestions again" under the catalogue books.
+        return fallBack(left === 0)
+      })()
       return () => { active = false }
     }
     setAi(false)
@@ -263,23 +280,27 @@ export function GuestFind() {
       {nonce && user && <Note tone="info" title="You are signed in">Find your book again to save it.</Note>}
       {searchForm}
       {searchState === "idle" && !nonce && <p style={{ margin: 0, fontSize: 13, color: MUTED }}>No account needed to look.</p>}
-      {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>Searching...</p>}
+      {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>{ai ? "Finding books that match your description. This can take up to 30 seconds." : "Searching..."}</p>}
       {searchState === "empty" && <Note tone="info" title={`No books found for "${q}"`}>Check the spelling, or try the author.</Note>}
-      {searchState === "ai_failed" && (aiLeft === 0
-        ? <><Note tone="info" title="That is today's free searches used">Sign in and you can keep asking.</Note>
+      {searchState === "ai_failed" && (limitHit || aiLeft === 0
+        ? <><Note tone="info" title="You have used today's free AI searches">Create a free account to keep searching.</Note>
           <Link href="/signup" style={primary}>Create a free account</Link></>
-        : close.length
-          ? <><Note tone="info" title="No suggestions from that just now">Here are the closest books in BookLog.</Note>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-              {close.map(r => { const g = toGuestBook(r); return <li key={r.id}>
-                <button type="button" onClick={() => { setBook(g); setPhase("book"); window.scrollTo({ top: 0 }) }} style={{ display: "flex", gap: 14, alignItems: "center", width: "100%", textAlign: "left", background: "var(--bl-fff)", border: `1px solid ${LINE}`, borderRadius: 10, padding: 12, cursor: "pointer", color: INK, ...sans }}>
-                  <Cover book={g} width={46} />
-                  <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span style={{ fontSize: 18, ...serif }}>{g.title}</span><span style={{ fontSize: 13, color: MUTED }}>{g.author}</span></span>
-                </button></li> })}
-            </ul>
-            <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>
-          : <><Note tone="info" title="No suggestions right now">Your words are still in the box. Please try again in a minute.</Note>
-            <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>)}
+        : <><Note tone="info" title="No suggestions right now">Your words are still in the box. Please try again in a minute.</Note>
+          <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>)}
+      {searchState === "fallback" && <>
+        {limitHit
+          ? <><Note tone="info" title="You have used today's free AI searches">Create a free account to keep searching. Meanwhile, these books match your words.</Note>
+            <Link href="/signup" style={primary}>Create a free account</Link></>
+          : <Note tone="info" title="These books match your words">AI suggestions did not load just now. <Link href="/signup" style={linkStyle}>Create a free account</Link> to keep searching.</Note>}
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+          {results.map(r => { const g = toGuestBook(r); return <li key={r.id}>
+            <button type="button" onClick={() => { setBook(g); setPhase("book"); window.scrollTo({ top: 0 }) }} style={{ display: "flex", gap: 14, alignItems: "center", width: "100%", textAlign: "left", background: "var(--bl-fff)", border: `1px solid ${LINE}`, borderRadius: 10, padding: 12, cursor: "pointer", color: INK, ...sans }}>
+              <Cover book={g} width={46} />
+              <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span style={{ fontSize: 18, ...serif }}>{g.title}</span><span style={{ fontSize: 13, color: MUTED }}>{g.author}</span></span>
+            </button></li> })}
+        </ul>
+        {!limitHit && <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try AI suggestions again</button>}
+      </>}
       {searchState === "error" && <><Note tone="bad" title="Search is not working right now">Your words are still in the box. Please try again in a minute.</Note>
         <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>}
       {searchState === "done" && <>
@@ -293,7 +314,7 @@ export function GuestFind() {
         </ul>
         <p style={{ margin: 0, fontSize: 14, color: MUTED }}>{ai ? "Sign in only when you want to save one." : "Not here? Check the spelling or try the author."}</p>
       </>}
-      {!user && searchState !== "idle" && <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Ready to start anyway? <Link href="/signup" style={linkStyle}>Create account</Link></p>}
+      {!user && searchState !== "idle" && searchState !== "fallback" && searchState !== "ai_failed" && <p style={{ margin: 0, fontSize: 14, color: MUTED }}>Ready to start anyway? <Link href="/signup" style={linkStyle}>Create account</Link></p>}
     </>
   }
 
