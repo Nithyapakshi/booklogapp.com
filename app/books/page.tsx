@@ -251,6 +251,11 @@ function DiscoverTab() {
   React.useEffect(() => {
     if (!discoverKey || restoredRef.current === discoverKey) return
     restoredRef.current = discoverKey
+    // A link from Find a book carries the reader's words (/books?section=discover&ask=...). They win over the
+    // restored last session, so the box holds what they just typed and no stale results sit under it (owner, 30 Dec 2026).
+    let carried = ""
+    try { carried = (new URLSearchParams(window.location.search).get("ask") || "").trim() } catch {}
+    if (carried) { setPrompt(carried.slice(0, AI_MAX_QUERY_CHARS)); setRecommendations(null); return }
     try {
       const raw = localStorage.getItem(discoverKey)
       if (!raw) return
