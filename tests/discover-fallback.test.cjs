@@ -32,3 +32,10 @@ test('author rows require exact normalized author identity rather than shared na
  assert.match(src,/norm\(a\) === expectedAuthor/)
  assert.doesNotMatch(src,/words\.every/)
 })
+
+test('words carried from Find a book win over the restored Discover session', () => {
+  const p = read('app/books/page.tsx')
+  assert.match(p, /new URLSearchParams\(window\.location\.search\)\.get\("ask"\)/, 'Discover reads the carried words')
+  assert.match(p, /if \(carried\) \{ setPrompt\(carried\.slice\(0, AI_MAX_QUERY_CHARS\)\); setRecommendations\(null\); return \}/, 'carried words replace the box and drop stale results')
+  assert.ok(p.indexOf('get("ask")') < p.indexOf('localStorage.getItem(discoverKey)'), 'the carried words are applied before the saved session is read')
+})
