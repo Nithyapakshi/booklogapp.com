@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import home from "@/app/home/home.module.css"
 import styles from "./page.module.css"
 import { AddBookButton } from "@/components/add-book-button"
-import { bookJsonLd, bookPageMeta, bookPagePath, bookPageUrl, openLibraryCover, readerLine, shelfCounts, type BookLink } from "@/lib/book-pages"
+import { bookJsonLd, bookPageMeta, bookPagePath, bookPageUrl, openLibraryCover, type BookLink } from "@/lib/book-pages"
 import { readBookLinks, readBookPage } from "@/lib/book-pages-server"
 import { jsonLd } from "@/lib/structured-data"
 
@@ -48,7 +48,6 @@ export default async function BookPage({ params }: Props) {
   const book = await readBookPage((await params).slug)
   if (!book) notFound()
   const { also, related } = await readBookLinks(book)
-  const line = readerLine(book), counts = shelfCounts(book)
   return (
     <div className={home.home}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(bookJsonLd(book)) }} />
@@ -69,12 +68,6 @@ export default async function BookPage({ params }: Props) {
             <h1 className={styles.title}>{book.title}</h1>
             <p className={styles.author}>by {book.author}</p>
             <p className={styles.summary}>{book.summary}</p>
-            {line && (
-              <div className={styles.readers}>
-                <p>{line}{book.rating !== null && <> · average rating {book.rating.toFixed(1)} out of 5</>}</p>
-                {counts.length > 0 && <ul>{counts.map(c => <li key={c.label}>{c.label} <strong>{c.count}</strong></li>)}</ul>}
-              </div>
-            )}
             <AddBookButton className={styles.add} book={{ id: book.catalog_id, title: book.title, author: book.author, cover: openLibraryCover(book.cover_id, "M"), genre: book.genre }} />
             <p className={styles.note}>BookLog is a free reading log. The book goes to Want to Read, and you can move it later.</p>
           </div>

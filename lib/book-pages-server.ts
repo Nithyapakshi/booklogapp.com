@@ -13,7 +13,7 @@ export const readBookPage = cache(async (slug: string): Promise<BookPage | null>
   const db = await createServerSupabaseClient()
   const { data, error } = await db.from("book_pages").select(BOOK_PAGE_COLUMNS).eq("slug", slug).eq("published", true).abortSignal(AbortSignal.timeout(READ_MS)).maybeSingle()
   if (error) throw fail()
-  return data ? ({ ...data, rating: data.rating === null ? null : Number(data.rating) } as BookPage) : null
+  return data as BookPage | null
 })
 
 export async function readBookLinks(page: BookPage): Promise<{ also: BookLink[]; related: BookLink[] }> {

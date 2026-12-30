@@ -5,7 +5,7 @@ function load(p, deps = {}) { const m = { exports: {} }; new Function('require',
 const B = load('lib/book-pages.ts', { '@/lib/public-discovery': { PUBLIC_ORIGIN: 'https://www.booklogapp.com' } })
 const SQL = read('supabase/migrations/20261230_book_pages.sql'), LIST = read('supabase/migrations/20261230b_book_pages_list.sql')
 const PAGE = read('app/book/[slug]/page.tsx'), SERVER = read('lib/book-pages-server.ts')
-const page = { slug: 'dune', title: 'Dune', author: 'Frank Herbert', genre: 'Science fiction', summary: 'A summary of the book.', cover_id: 5, catalog_id: 'x', readers: 0, reading: 0, finished: 0, want: 0, rating: null, also: [], content_updated: '2026-12-30' }
+const page = { slug: 'dune', title: 'Dune', author: 'Frank Herbert', genre: 'Science fiction', summary: 'A summary of the book.', cover_id: 5, catalog_id: 'x', also: [], content_updated: '2026-12-30' }
 
 test('a page reads the published list only, never the shelves', () => {
   for (const s of [PAGE, SERVER]) for (const no of ['from("books")', 'book_notes', 'profiles', 'service_role', 'user_id']) assert.equal(s.includes(no), false, no)
@@ -52,11 +52,10 @@ test('the list is complete and unique: summary, cover, genre, author, up to 200 
   assert.ok(Object.values(waves).every(n => n <= 200))
   const keys = rows.flatMap(r => r.slice(8)); assert.equal(new Set(keys).size, keys.length, 'a shelved book counts on one page only')
 })
-test('reader wording: nothing at zero, singular at one, only shelves that are not empty', () => {
-  assert.equal(B.readerLine({ readers: 0 }), '')
-  assert.equal(B.readerLine({ readers: 1 }), 'On the shelves of 1 BookLog reader')
-  assert.equal(B.readerLine({ readers: 4 }), 'On the shelves of 4 BookLog readers')
-  assert.deepEqual(B.shelfCounts({ reading: 0, finished: 2, want: 1 }), [{ label: 'Completed', count: 2 }, { label: 'Want to Read', count: 1 }])
+test('no reader numbers or ratings on the page, and visitors cannot read them', () => {
+  for (const no of ['book.readers', 'book.rating', 'BookLog readers', 'average rating', 'BookLog reader']) assert.equal(PAGE.includes(no), false, no)
+  const grant = /grant select \(([^)]*)\) on public\.book_pages/.exec(SQL)[1].split(',').map(s => s.trim())
+  for (const no of ['readers', 'reading', 'finished', 'want', 'rating']) { assert.equal(grant.includes(no), false, no); assert.equal(B.BOOK_PAGE_COLUMNS.split(',').includes(no), false, no) }
 })
 test('related books: same author first, then the genre in a ring, no repeats and never itself', () => {
   const b = slug => ({ slug, title: slug, author: 'a', cover_id: 1 })
@@ -64,7 +63,7 @@ test('related books: same author first, then the genre in a ring, no repeats and
   assert.equal(B.relatedBooks(page, [], [...'abcefghij'].map(b)).length, B.RELATED_MAX)
 })
 test('book data for search: one Person per author, no rating claims, own canonical', () => {
-  const d = B.bookJsonLd({ ...page, author: 'Amal El-Mohtar, Max Gladstone', rating: 4.5 })
+  const d = B.bookJsonLd({ ...page, author: 'Amal El-Mohtar, Max Gladstone' })
   assert.equal(d['@type'], 'Book'); assert.deepEqual(d.author.map(a => a.name), ['Amal El-Mohtar', 'Max Gladstone'])
   assert.equal(JSON.stringify(d).includes('ating'), false)
   assert.equal(d.url, 'https://www.booklogapp.com/book/dune')

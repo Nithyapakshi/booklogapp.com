@@ -4,8 +4,8 @@
 --
 -- Privacy:
 -- - Public visitors can read published rows of book_pages and nothing else. The books table is never read by a page.
--- - Rows hold totals only: no names, notes, reviews, user ids or dates of reading.
--- - Average rating: only at 3 or more readers who rated the book.
+-- - Reader totals and the average rating are for our own use: visitors cannot read those columns.
+-- - No names, notes, reviews, user ids or dates of reading are stored here.
 -- - "Readers also logged": only for books with 3 or more readers, and only titles that at least 2 of them share.
 -- - Demo accounts and the accounts in book_page_excluded_accounts (test accounts) are never counted.
 begin;
@@ -33,8 +33,7 @@ create table public.book_pages (
 create index book_pages_genre_idx on public.book_pages (genre) where published;
 alter table public.book_pages enable row level security;
 revoke all on public.book_pages from public, anon, authenticated;
-grant select (slug, title, author, genre, summary, cover_id, catalog_id, published, readers, reading, finished, want,
-  rating, also, content_updated) on public.book_pages to anon, authenticated;
+grant select (slug, title, author, genre, summary, cover_id, catalog_id, published, also, content_updated) on public.book_pages to anon, authenticated;
 create policy "Anyone can read published book pages" on public.book_pages
   for select to anon, authenticated using (published);
 
