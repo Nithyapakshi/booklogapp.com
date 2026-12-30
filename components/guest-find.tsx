@@ -297,16 +297,14 @@ export function GuestFind() {
       {searchState === "loading" && <p role="status" style={{ margin: 0, fontSize: 14, color: MUTED }}>{ai ? "Finding books that match your description. This can take up to 30 seconds." : "Searching..."}</p>}
       {searchState === "empty" && <Note tone="info" title={`No books found for "${q}"`}>Check the spelling, or try the author.</Note>}
       {searchState === "ai_failed" && (limitHit || aiLeft === 0
-        ? <><Note tone="info" title="You have used today's free AI searches">Create a free account to keep searching.</Note>
-          <Link href="/signup" style={primary}>Create a free account</Link></>
+        ? <Note tone="info" title="No more free AI searches today"><Link href="/signup" style={linkStyle}>Create a free account to search more books</Link></Note>
         : <><Note tone="info" title="No suggestions right now">Your words are still in the box. Please try again in a minute.</Note>
           <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>)}
       {searchState === "fallback" && <>
         {user
-          ? <Note tone="info" title="These books match your words">Ask AI on your shelf for a description like this.</Note>
+          ? <Note tone="info" title="These books match your words"><Link href={`/books?section=discover&ask=${encodeURIComponent(q)}`} style={linkStyle}>Search more books with AI</Link></Note>
           : limitHit
-            ? <><Note tone="info" title="You have used today's free AI searches">Create a free account to keep searching. Meanwhile, these books match your words.</Note>
-              <Link href="/signup" style={primary}>Create a free account</Link></>
+            ? <Note tone="info" title="These books match your words"><Link href="/signup" style={linkStyle}>Create a free account to search more books</Link></Note>
             : <Note tone="info" title="These books match your words">AI suggestions did not load just now. <Link href="/signup" style={linkStyle}>Create a free account</Link> to keep searching.</Note>}
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {results.map(r => { const g = toGuestBook(r); return <li key={r.id}>
