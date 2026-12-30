@@ -142,11 +142,20 @@ export function GuestFind() {
       return () => { active = false }
     }
     setAi(false)
-    searchGuestBooks(q).then(found => {
+    searchGuestBooks(q).then(async found => {
       if (!active) return
       const seen = new Set<string>()
       const unique = found.filter(b => { const k = `${b.title.trim().toLowerCase()}||${b.author.trim().toLowerCase()}`; if (seen.has(k)) return false; seen.add(k); return true })
-      setResults(unique); setSearchState(unique.length ? "done" : "empty")
+      if (unique.length) { setResults(unique); setSearchState("done"); return }
+      // A signed-in reader gets no AI on this page, so a description used to end in "No books found" (owner, 30 Dec).
+      // Show the catalogue in Google's own order instead of a dead end, with a pointer to Ask AI on their shelf.
+      if (readsLikePhrase(q)) {
+        let close: BookSearchResult[] = []
+        try { close = await describedBooks(q) } catch {}
+        if (!active) return
+        if (close.length) { setResults(close); setSearchState("fallback"); return }
+      }
+      setResults(unique); setSearchState("empty")
     }, () => { if (active) { setResults([]); setSearchState("error") } })
     return () => { active = false }
   }, [q, attempt, user])
@@ -227,7 +236,12 @@ export function GuestFind() {
       <label htmlFor="find-q" style={{ fontSize: 14, fontWeight: 600, color: INK }}>Title, author or a description</label>
       <input id="find-q" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Try Jane Eyre, or describe what you feel like" autoComplete="off" maxLength={200}
         style={{ height: 52, width: "100%", boxSizing: "border-box", border: `1.5px solid ${AMBER}`, borderRadius: 8, background: "var(--bl-fff)", color: INK, fontSize: 16, padding: "0 14px", ...sans }} />
-      <button type="submit" style={primary}>Find a book</button>
+      <button type="submit" disabled={searchState === "loading"} style={searchState === "loading" ? { ...primary, opacity: 0.65, cursor: "default" } : primary}>
+        {searchState === "loading"
+          ? <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}><span aria-hidden="true" style={{ width: 14, height: 14, border: "2px solid rgba(255,255,255,.5)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin .8s linear infinite" }} />Searching...</span>
+          : "Find a book"}
+      </button>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </form>
   )
   const returnNext = nonce ? encodeURIComponent(guestReturnPath(nonce)) : ""
@@ -288,10 +302,12 @@ export function GuestFind() {
         : <><Note tone="info" title="No suggestions right now">Your words are still in the box. Please try again in a minute.</Note>
           <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>)}
       {searchState === "fallback" && <>
-        {limitHit
-          ? <><Note tone="info" title="You have used today's free AI searches">Create a free account to keep searching. Meanwhile, these books match your words.</Note>
-            <Link href="/signup" style={primary}>Create a free account</Link></>
-          : <Note tone="info" title="These books match your words">AI suggestions did not load just now. <Link href="/signup" style={linkStyle}>Create a free account</Link> to keep searching.</Note>}
+        {user
+          ? <Note tone="info" title="These books match your words">Ask AI on your shelf for a description like this.</Note>
+          : limitHit
+            ? <><Note tone="info" title="You have used today's free AI searches">Create a free account to keep searching. Meanwhile, these books match your words.</Note>
+              <Link href="/signup" style={primary}>Create a free account</Link></>
+            : <Note tone="info" title="These books match your words">AI suggestions did not load just now. <Link href="/signup" style={linkStyle}>Create a free account</Link> to keep searching.</Note>}
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {results.map(r => { const g = toGuestBook(r); return <li key={r.id}>
             <button type="button" onClick={() => { setBook(g); setPhase("book"); window.scrollTo({ top: 0 }) }} style={{ display: "flex", gap: 14, alignItems: "center", width: "100%", textAlign: "left", background: "var(--bl-fff)", border: `1px solid ${LINE}`, borderRadius: 10, padding: 12, cursor: "pointer", color: INK, ...sans }}>
@@ -299,7 +315,7 @@ export function GuestFind() {
               <span style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span style={{ fontSize: 18, ...serif }}>{g.title}</span><span style={{ fontSize: 13, color: MUTED }}>{g.author}</span></span>
             </button></li> })}
         </ul>
-        {!limitHit && <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try AI suggestions again</button>}
+        {!limitHit && !user && <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try AI suggestions again</button>}
       </>}
       {searchState === "error" && <><Note tone="bad" title="Search is not working right now">Your words are still in the box. Please try again in a minute.</Note>
         <button type="button" style={secondary} onClick={() => setAttempt(a => a + 1)}>Try again</button></>}
