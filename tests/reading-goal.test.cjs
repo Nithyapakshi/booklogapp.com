@@ -24,7 +24,7 @@ test("the pace line reads properly at every size", () => {
   assert.match(G.goalPace(null), /1 to 999/)
 })
 test("the card never says a reader is behind, and never passes 100%", () => {
-  assert.equal(G.goalNote(0, 24, 2027), "Your first finished book of 2027 will show here.")
+  assert.equal(G.goalNote(0, 24, 2027), "Your first finished book of 2027 will show here. Only books with a 2027 finish date count.")
   assert.equal(G.goalNote(11, 24, 2027), "13 to go. Counts books with a 2027 finish date.")
   assert.equal(G.goalNote(24, 24, 2027), "You reached your goal.")
   assert.equal(G.goalNote(27, 24, 2027), "You reached your goal, and read 3 more.")

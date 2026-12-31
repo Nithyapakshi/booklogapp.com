@@ -38,7 +38,7 @@ export function goalPercent(done: number, target: number): number {
 
 // The line under the bar. Never says a reader is behind.
 export function goalNote(done: number, target: number, year: number): string {
-  if (done <= 0) return `Your first finished book of ${year} will show here.`
+  if (done <= 0) return `Your first finished book of ${year} will show here. Only books with a ${year} finish date count.`
   if (done < target) return `${target - done} to go. Counts books with a ${year} finish date.`
   if (done === target) return "You reached your goal."
   return `You reached your goal, and read ${done - target} more.`
