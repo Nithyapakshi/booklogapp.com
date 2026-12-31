@@ -47,7 +47,7 @@ export default function BestGoodreadsAlternativesPage() {
       <main className={home.main}>
         <section className={styles.intro} aria-labelledby="alternatives-title">
           <h1 id="alternatives-title" className={landing.title}>The best free Goodreads alternatives in 2027</h1>
-          <p className={styles.lead}>There is no single best app for every reader. Choose The StoryGraph for detailed stats, Fable for book clubs, LibraryThing for a large home library, or BookLog for a simple, private reading log. All eight apps here are free to use and import your Goodreads books.</p>
+          <p className={styles.lead}>There is no single best app for every reader. Choose The StoryGraph for detailed stats, Fable for book clubs, LibraryThing for a large home library, or BookLog for a simple, private reading log. All eight apps here are free to use and offer a Goodreads import.</p>
           <p className={styles.disclosure}><strong>We make BookLog.</strong> It is listed first and marked. The other apps are in no particular order, and nobody paid to be here.</p>
         </section>
 
@@ -67,7 +67,7 @@ export default function BestGoodreadsAlternativesPage() {
             </tbody>
           </table>
         </div>
-        <p className={styles.checked}>Facts checked on {CHECKED_ON}. Apps change, so check their own site before you decide. Something out of date? <Link href="/contact" style={{ color: "inherit", textDecoration: "underline" }}>Tell us</Link>.</p>
+        <p className={styles.checked}><strong>Facts checked on {CHECKED_ON}</strong>, using each app&apos;s own site, help pages or store page. Apps change, so check before you decide. Something out of date? <Link href="/contact" style={{ color: "inherit", textDecoration: "underline" }}>Tell us</Link>.</p>
 
         <section className={landing.steps} aria-labelledby="alternatives-choose">
           <h2 id="alternatives-choose" className={landing.sectionTitle}>Which one suits you?</h2>

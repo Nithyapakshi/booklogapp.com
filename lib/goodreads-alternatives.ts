@@ -40,7 +40,7 @@ export const APPS: readonly AppEntry[] = [
   {
     name: "Fable", url: "https://fable.co",
     bestFor: "Book clubs",
-    cost: "Free, optional Plus plan", worksOn: "Web, iPhone, Android", goodreads: "Yes",
+    cost: "Free, optional Plus plan", worksOn: "Web, iPhone, Android", goodreads: "Yes, CSV import in beta",
     choose: "You want to read with a club, with discussion rooms that avoid spoilers. It also has reading goals, streaks and monthly recaps.",
   },
   {
@@ -52,13 +52,13 @@ export const APPS: readonly AppEntry[] = [
   {
     name: "BookWyrm", url: "https://joinbookwyrm.com",
     bestFor: "Community-run and open",
-    cost: "Free, funded by donations", worksOn: "Web", goodreads: "Yes",
+    cost: "Free, funded by donations", worksOn: "Web, plus community-made apps", goodreads: "Yes",
     choose: "You prefer a service run by its community. You join one of many connected servers, and can follow readers on others.",
   },
   {
     name: "Literal", url: "https://literal.club",
     bestFor: "Saving highlights and quotes",
-    cost: "Free", worksOn: "Web, iPhone", goodreads: "Yes",
+    cost: "Free", worksOn: "Web, iPhone, Android", goodreads: "Yes",
     choose: "You collect quotes with page numbers, and like reading goals, book clubs and following friends in one place.",
   },
   {
@@ -71,6 +71,7 @@ export const APPS: readonly AppEntry[] = [
 
 // What BookLog does well. Every line must be live today.
 export const BOOKLOG_STRENGTHS = [
+  { title: "Bring your Goodreads history", text: "Import up to 1,000 books with your shelves, ratings, read dates and reviews. Your reviews are kept as private notes." },
   { title: "Try it before you sign up", text: "Search for a book, or describe what you feel like reading and get ideas, without an account." },
   { title: "Nothing to install", text: "Open it in the browser on your phone, tablet or computer. Your shelves are the same on each one." },
   { title: "Share only what you choose", text: "Send a book or a shelf by link. Friends open it without an account, and your private notes are never included." },
@@ -78,6 +79,6 @@ export const BOOKLOG_STRENGTHS = [
 
 export const ALTERNATIVES_ANSWERS: readonly QuickAnswer[] = [
   { question: "What is the best free alternative to Goodreads?", answer: "It depends on how you read. The StoryGraph suits readers who want detailed stats, Fable suits book clubs, LibraryThing suits large home libraries, and BookLog suits readers who want a simple, private reading log in the browser." },
-  { question: "Can I move my Goodreads books to another app?", answer: "Yes. On the Goodreads website, open My Books, choose Import and export, then Export Library. You get a CSV file, and every app on this page can import from Goodreads." },
+  { question: "Can I move my Goodreads books to another app?", answer: "Yes. On the Goodreads website, open My Books, choose Import and export, then Export Library. You get a CSV file, and every app on this page offers a Goodreads import." },
   { question: "Which of these have no paid plan?", answer: "BookLog, LibraryThing, BookWyrm, Literal and Embertale can be used without a paid reader plan today. The StoryGraph, Hardcover and Fable are free, with an optional paid plan." },
 ]
