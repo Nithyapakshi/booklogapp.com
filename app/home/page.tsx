@@ -118,7 +118,7 @@ export default function HomePage() {
       <HomeSections />
       <footer className={styles.footer}>
         <span>© {new Date().getFullYear()} BookLog</span>
-        <span><Link href="/goodreads-alternative">Moving from Goodreads?</Link> · <Link href="/best-book-tracker-app">Book tracker app</Link> · <Link href="/share-book-recommendations">Share recommendations</Link> · <Link href="/privacy">Privacy</Link></span>
+        <span><Link href="/goodreads-alternative">Moving from Goodreads?</Link> · <Link href="/best-book-tracker-app">Book tracker app</Link> · <Link href="/free-book-tracker">Free book tracker</Link> · <Link href="/track-books-i-have-read">Track books you have read</Link> · <Link href="/share-book-recommendations">Share recommendations</Link> · <Link href="/contact">Contact</Link> · <Link href="/privacy">Privacy</Link></span>
       </footer>
     </div>
   )
