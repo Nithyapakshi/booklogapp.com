@@ -128,3 +128,14 @@ select s.detail->>'campaign' as demo, count(*) as accounts
 from usage_events_real s
 where s.event = 'account.source' and s.detail->>'source' = 'bookclub' and s.detail->>'medium' = 'demo'
 group by 1 order by 2 desc;
+
+-- 14. Yearly reading goal: readers who saw the My Books line, closed it, opened the question, set, changed or removed a goal.
+select event, count(distinct user_id) as readers, count(*) as times
+from usage_events_real where event like 'goal.%' group by 1 order by 2 desc;
+
+-- 14b. Did readers with a goal come back? Readers active 7+ days after setting it, out of those who set it 7+ days ago.
+with first_goal as (select user_id, min(created_at) as set_at from usage_events_real where event = 'goal.set' and user_id is not null group by 1)
+select count(*) as set_a_goal,
+       count(*) filter (where exists (select 1 from usage_events_real e where e.user_id = g.user_id
+         and e.created_at >= g.set_at + interval '7 days' and e.event not like 'email.%' and e.event <> 'account.source')) as came_back
+from first_goal g where g.set_at < now() - interval '7 days';
