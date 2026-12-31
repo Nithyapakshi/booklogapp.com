@@ -22,6 +22,7 @@
 - [Book tracker app](https://www.booklogapp.com/best-book-tracker-app): keep track of the books you have read
 - [Share book recommendations](https://www.booklogapp.com/share-book-recommendations): send books and shelves to friends
 - [Goodreads alternative](https://www.booklogapp.com/goodreads-alternative): Goodreads import and CSV export
+- [Goodreads alternatives compared](https://www.booklogapp.com/best-goodreads-alternatives): eight free apps, BookLog included, with who each one suits
 - [StoryGraph alternative](https://www.booklogapp.com/storygraph-alternative): a simpler reading log
 - [Bookmory alternative](https://www.booklogapp.com/bookmory-alternative): a reading log in the browser
 - [Free book tracker](https://www.booklogapp.com/free-book-tracker): a free book tracker with no paid tier, no credit card and no discount code
