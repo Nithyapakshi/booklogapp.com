@@ -19,7 +19,7 @@ group by 1 order by readers desc, times desc;
 select action, count(distinct user_id) as readers, count(*) as times
 from usage_book_actions_real where created_at > now() - interval '30 days' group by 1;
 
--- 4. Where books are added from (search, barcode, discover, starter_title, manual, shared_book)
+-- 4. Where books are added from (search, barcode, discover, starter_title, manual, shared_book, guest_find = Find a book, book_page = a public /book/ page from 31 Dec 2026)
 select detail->>'source' as source, count(distinct user_id) as readers, count(*) as books
 from usage_events_real where event = 'book.added_from' and created_at > now() - interval '30 days' group by 1 order by books desc;
 

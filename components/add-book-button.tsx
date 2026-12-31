@@ -16,7 +16,7 @@ export function AddBookButton({ book, className }: { book: GuestBook; className?
     if (busy) return
     setBusy(true)
     const nonce = newNonce(), back = guestReturnPath(nonce)
-    writeGuestSave({ nonce, book, createdAt: Date.now() })
+    writeGuestSave({ nonce, book, createdAt: Date.now(), from: "book_page" })
     if (user) track("book_page.add")
     router.push(user ? back : `/signup?next=${encodeURIComponent(back)}`)
     // Back from the next page: the button works again.

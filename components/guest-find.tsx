@@ -173,6 +173,9 @@ export function GuestFind() {
     if (lock.current || !user || loading || loadError) return
     lock.current = true
     setBook(target); setPhase("saving")
+    // Read before the request is cleared: a book that came from a public book page is recorded as such.
+    const request = nonce ? readGuestSave(nonce) : null
+    const source = request?.from === "book_page" && sameBook(request.book, target) ? "book_page" : "guest_find"
     try {
       const existing = Object.values(books).flat().find(b => sameBook(b, target))
       if (existing) {
@@ -185,7 +188,7 @@ export function GuestFind() {
       const row = result.books[0]
       setSavedId(row?.id || target.id)
       if (result.outcome === "duplicate") setPhase(claimedElsewhere.current && row?.status === "queued" ? "saved" : "already")
-      else { setPhase("saved"); track("book.added_from", { source: "guest_find", shelf: "queued", resumed: fromRequest }) }
+      else { setPhase("saved"); track("book.added_from", { source, shelf: "queued", resumed: fromRequest }) }
       if (fromRequest) writeGuestSave(null)
     } catch {
       setPhase("failed")

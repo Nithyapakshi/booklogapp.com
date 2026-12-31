@@ -89,5 +89,15 @@ test('/book/ is kept from share links, and older "book-..." share links still wo
 test('the button reuses the guest save, is measured, and records no title', () => {
   const s = read('components/add-book-button.tsx')
   assert.ok(s.includes('writeGuestSave({ nonce, book')); assert.ok(s.includes('/signup?next='))
+  assert.ok(s.includes('from: "book_page"'))
   assert.ok(s.includes('track("book_page.add")'))
+})
+test('a save from a book page is recorded as book_page, and Find a book stays guest_find', () => {
+  const g = load('lib/guest-save.ts'), nonce = 'abcdefghijklmnopqrstuvwx', T = 1_800_000_000_000
+  const book = { id: 'g1', title: 'Dune', author: 'Frank Herbert', cover: '' }
+  assert.equal(g.parseGuestSave({ nonce, book, createdAt: T, from: 'book_page' }, T).from, 'book_page')
+  assert.equal('from' in g.parseGuestSave({ nonce, book, createdAt: T }, T), false, 'requests made before this change still work')
+  assert.equal('from' in g.parseGuestSave({ nonce, book, createdAt: T, from: 'anything else' }, T), false, 'no other value is kept')
+  const f = read('components/guest-find.tsx')
+  assert.ok(f.includes('? "book_page" : "guest_find"')); assert.ok(f.includes('track("book.added_from", { source, shelf'))
 })
