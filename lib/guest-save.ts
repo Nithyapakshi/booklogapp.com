@@ -13,7 +13,8 @@ const NONCE = /^[A-Za-z0-9_-]{20,40}$/
 const RETURN = /^\/home\/find\?resume=([A-Za-z0-9_-]{20,40})$/
 
 export interface GuestBook { id: string; title: string; author: string; cover: string; description?: string; publishedYear?: number; genre?: string }
-export interface GuestSave { nonce: string; book: GuestBook; createdAt: number; email?: string; claimedAt?: number }
+// from: set when the tap was on a public book page (/book/...). Only used to record where the book was added from.
+export interface GuestSave { nonce: string; book: GuestBook; createdAt: number; from?: "book_page"; email?: string; claimedAt?: number }
 
 export function guestReturnPath(nonce: string): string { return `${GUEST_FIND_PATH}?resume=${nonce}` }
 // The only guest address that may survive sign-in (lib/auth-return.ts).
@@ -47,6 +48,7 @@ export function parseGuestSave(raw: unknown, now = Date.now()): GuestSave | null
   const out: GuestSave = { nonce: r.nonce, book, createdAt: r.createdAt }
   if (typeof r.email === "string" && r.email.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(r.email)) out.email = r.email.trim().toLowerCase()
   if (Number.isSafeInteger(r.claimedAt)) out.claimedAt = r.claimedAt
+  if (r.from === "book_page") out.from = r.from
   return out
 }
 
