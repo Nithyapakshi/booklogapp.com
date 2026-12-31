@@ -15,15 +15,18 @@ const MAX_PER_HOUR = 20                // soft cap per server instance
 const recent = new Map<string, number>()
 let sentThisHour: number[] = []
 
-function rateLimited(key: string): boolean {
-  const now = Date.now()
+// Checked before sending, recorded only after the email is accepted, so a failed send
+// never locks the visitor out of trying again.
+function isDuplicate(key: string, now: number): boolean {
   sentThisHour = sentThisHour.filter(t => now - t < 60 * 60 * 1000)
   if (sentThisHour.length >= MAX_PER_HOUR) return true
   const last = recent.get(key)
-  if (last && now - last < MIN_GAP_MS) return true
+  return !!last && now - last < MIN_GAP_MS
+}
+
+function recordSend(key: string, now: number): void {
   recent.set(key, now)
   sentThisHour.push(now)
-  return false
 }
 
 export async function submitContactMessage(input: {
@@ -43,7 +46,9 @@ export async function submitContactMessage(input: {
   if (message.length > MAX_MESSAGE) return { ok: false, error: "Message is too long (4000 characters max)." }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "That email address doesn't look right." }
 
-  if (rateLimited(email.toLowerCase())) {
+  const key = email.toLowerCase()
+  const now = Date.now()
+  if (isDuplicate(key, now)) {
     return { ok: false, error: "That's a message from this address already. Please try again a little later." }
   }
 
@@ -77,5 +82,6 @@ export async function submitContactMessage(input: {
     return { ok: false, error: "The message could not be sent. Please try again later." }
   }
 
+  recordSend(key, now)
   return { ok: true }
 }

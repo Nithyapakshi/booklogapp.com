@@ -63,8 +63,9 @@ test('the contact form needs no account, uses a honeypot and limits, never a CAP
   const action = read('app/actions/contact.ts')
   assert.ok(action.includes('"use server"'))
   assert.ok(action.includes('website'))                 // honeypot field
-  assert.ok(action.includes('rateLimited('))            // soft rate limits
+  assert.ok(action.includes('isDuplicate(') && action.includes('recordSend(')) // soft rate limits, recorded only after a successful send
   assert.ok(action.includes('MIN_GAP_MS'))
+  assert.ok(action.indexOf('recordSend(key, now)') > action.indexOf('res.ok')) // a failed send must not block a retry
   assert.ok(action.includes('reply_to: email'))         // replies reach the sender
   assert.equal(/sitekey|g-recaptcha|hcaptcha\.com|turnstile|recaptcha\.net/i.test(action), false)
   const form = read('components/contact-form.tsx')
