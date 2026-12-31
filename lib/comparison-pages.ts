@@ -5,6 +5,7 @@
 
 export interface ComparisonPage {
   path: "/storygraph-alternative" | "/bookmory-alternative" | "/best-book-tracker-app" | "/share-book-recommendations"
+    | "/free-book-tracker" | "/track-books-i-have-read" | "/book-tracker-import-export"
   title: string
   description: string
   eyebrow: string
@@ -133,6 +134,94 @@ export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = 
       ANSWER_FREE,
       { question: "Do my friends need an account?", answer: "Not to look. They need a free account only if they want to save the books to their own library." },
       { question: "Can I stop a link later?", answer: "Book and shelf links do not expire and currently cannot be switched off, so share only what you are happy for others to see." },
+      { question: "Can I sign up with my Google account?", answer: "Yes. You can create an account with Google, or with an email address and a password. No payment details are asked for either way." },
+    ],
+  },
+  "/free-book-tracker": {
+    path: "/free-book-tracker",
+    title: "BookLog | A Free Book Tracker With No Credit Card",
+    description: "BookLog is a free book tracker with no paid tier and no credit card: shelves, ratings, private notes, reading stats and book picks, all in your browser.",
+    eyebrow: "FREE TO USE, NO CARD NEEDED",
+    heading: "A free book tracker. No card, no paid tier.",
+    lead: "BookLog is a book tracker you can use for free. There is no paid tier, no trial countdown and no card to enter: create an account and start logging what you read. It runs in your browser, so there is nothing to install.",
+    badge: "Free today, nothing to pay",
+    reasonsLabel: "What free means here",
+    reasons: [
+      { icon: ICON_FREE, title: "No payment details", text: "You can create an account without entering a card or any payment details. No discount code is needed either." },
+      { icon: ICON_SHELVES, title: "Every feature is included", text: "Shelves, ratings, private notes, reading stats, Goodreads import and CSV export are all part of the free product today." },
+      { icon: ICON_SCREENS, title: "Nothing to install", text: "BookLog works in the browser on your phone, tablet or computer. There is no app store download and no subscription." },
+    ],
+    stepsTitle: "How to start",
+    steps: [
+      { title: "Sign up free", text: "Use Google or your email and a password. No payment details are asked for at any point." },
+      { title: "Add your books", text: "Search by title or author, or scan a barcode. Coming from Goodreads? Upload your export and your shelves come with you." },
+      { title: "Keep reading", text: "Move books between shelves, rate what you finish, and ask for suggestions when you want the next one." },
+    ],
+    closingTitle: "Start a reading log that costs nothing.",
+    closingText: "Keep your books, your ratings and your notes in one place.",
+    answers: [
+      { question: "Is BookLog really free?", answer: "Yes. BookLog is currently free to use. You can create an account without entering payment details, and no discount code is needed." },
+      { question: "Is there a paid plan I have to upgrade to?", answer: "No. There is no paid tier and no pricing page. Every feature BookLog has today is in the free product." },
+      { question: "Can I take my books with me?", answer: "Yes. Download your library as a CSV file from Settings, with your shelves, dates, ratings and notes." },
+      { question: "Do I need to install an app?", answer: "No. BookLog works in the browser on your phone, tablet or computer." },
+    ],
+  },
+  "/track-books-i-have-read": {
+    path: "/track-books-i-have-read",
+    title: "BookLog | Track the Books You Have Read",
+    description: "BookLog is a free web app to track the books you have read: mark what you finish, rate it, keep private notes, see your reading stats and get ideas for what to read next.",
+    eyebrow: "FOR KEEPING A RECORD OF YOUR READING",
+    heading: "Track the books you have read.",
+    lead: "Log a book when you finish it, rate it, and keep a private note of what you thought. Over a year BookLog turns that into a record of your reading: the books you finished, how many each month, and the genres and authors you keep returning to.",
+    badge: "Everything you have read, in one place",
+    reasonsLabel: "How the record builds up",
+    reasons: [
+      { icon: ICON_SHELVES, title: "A Completed shelf", text: "Move a book to Completed when you finish it, with the dates you started and finished, a rating and a note." },
+      { icon: ICON_STATS, title: "Reading stats", text: "See how many books you finished by month, plus your top genres, authors and average rating. No tagging or setup." },
+      { icon: ICON_FREE, title: "Picks from your own books", text: "Ask for ideas in your own words, or get suggestions based on the books already in your library." },
+    ],
+    stepsTitle: "How to start",
+    steps: [
+      { title: "Add the books you have read", text: "Search by title or author, or scan a barcode. Add them one at a time, or bring a whole shelf across from Goodreads." },
+      { title: "Mark them finished", text: "Set the dates, add a rating, and keep a private note on what you thought." },
+      { title: "Look back, then look ahead", text: "Check your stats, then ask for suggestions based on what you have read." },
+    ],
+    closingTitle: "A record of everything you have read.",
+    closingText: "Not a number to chase. Just your reading, kept.",
+    answers: [
+      { question: "How do I mark a book as read?", answer: "Add it to your library, then move it to Completed and set the dates you started and finished. The rating and your private note sit on the same book." },
+      { question: "Can I add books I read years ago?", answer: "Yes. Add them the same way and set the dates you finished them." },
+      { question: "How do the suggestions work?", answer: "You can ask in your own words for the kind of book you feel like, or get picks based on the books in your library. The request is sent to Anthropic to generate ideas, and your personal notes are not included." },
+      { question: "Is it free?", answer: "Yes. BookLog is currently free to use, and you can create an account without payment details." },
+    ],
+  },
+  "/book-tracker-import-export": {
+    path: "/book-tracker-import-export",
+    title: "BookLog | A Book Tracker With CSV Import and Export",
+    description: "BookLog is a free book tracker you are not locked into: import your Goodreads CSV export, and download your whole library as a CSV from Settings whenever you want.",
+    eyebrow: "BRING YOUR BOOKS IN, TAKE THEM OUT",
+    heading: "Import your shelves. Export them any time.",
+    lead: "BookLog imports a Goodreads CSV export, so your shelves, ratings, read dates and reviews come across with you. It also exports your whole library as a CSV file from Settings, so leaving is as easy as arriving.",
+    badge: "Nothing is trapped here",
+    reasonsLabel: "How moving in and out works",
+    reasons: [
+      { icon: ICON_IMPORT, title: "Goodreads import", text: "Upload your Goodreads CSV export. Shelves, ratings, read dates and reviews come across, for a library of up to 1,000 books." },
+      { icon: ICON_IMPORT, title: "Reviews become private notes", text: "Your Goodreads reviews are saved as private notes on the book, and books you already have are skipped rather than duplicated." },
+      { icon: ICON_FREE, title: "CSV export, any time", text: "Download your library from Settings, including book details, shelves, dates, ratings and your notes." },
+    ],
+    stepsTitle: "How to move your library",
+    steps: [
+      { title: "Export from Goodreads", text: "In Goodreads, open My Books and use Import and export, then Export library to download the CSV." },
+      { title: "Upload it to BookLog", text: "Sign up free, then upload the CSV. Your shelves and dates come across, and books you already have are skipped." },
+      { title: "Download yours whenever", text: "At any point, open Settings and download your BookLog library as a CSV." },
+    ],
+    closingTitle: "Your library stays yours.",
+    closingText: "Bring it in, and take it with you whenever you like.",
+    answers: [
+      { question: "What comes across from Goodreads?", answer: "Your shelves, ratings, read dates and reviews, for a library of up to 1,000 books. Reviews are saved as private notes, and books already in your library are skipped." },
+      { question: "Can I export my library?", answer: "Yes. Download your library as a CSV file from Settings, with your shelves, dates, ratings and notes." },
+      { question: "Is there a limit on the import?", answer: "The Goodreads import handles a library of up to 1,000 books." },
+      { question: "Is BookLog free?", answer: "Yes. BookLog is currently free to use, and you can create an account without payment details." },
     ],
   },
 }
@@ -144,4 +233,7 @@ export const LANDING_LINKS = [
   { href: "/bookmory-alternative", label: "Bookmory alternative" },
   { href: "/best-book-tracker-app", label: "Book tracker app" },
   { href: "/share-book-recommendations", label: "Share recommendations" },
+  { href: "/free-book-tracker", label: "Free book tracker" },
+  { href: "/track-books-i-have-read", label: "Track books you have read" },
+  { href: "/book-tracker-import-export", label: "Import and export" },
 ] as const

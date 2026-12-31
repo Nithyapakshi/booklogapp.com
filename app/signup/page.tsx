@@ -505,6 +505,7 @@ function SignupPageForIntent({ nextPath, googleFailed = false }: { nextPath: str
           <>
             <h1 style={{ fontFamily: "Georgia, serif", fontSize: "22px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "4px" }}>{guest ? "Keep it on your free shelf" : "Create your account"}</h1>
             {nextPath === "/books" ? <p style={{ fontSize: "13px", color: "var(--bl-8a7560)", marginBottom: "1.5rem" }}>Start tracking your reading today</p> : <div className="h-5" />}
+            <p style={{ fontSize: "12px", color: "var(--bl-8a7560)", marginBottom: "1.25rem" }}>BookLog is free to use. No payment details and no discount code needed.</p>
 
             {guest ? <GuestBookContext nextPath={nextPath} /> : <SharedBookContext nextPath={nextPath} />}
 
@@ -650,7 +651,7 @@ function SignupPageForIntent({ nextPath, googleFailed = false }: { nextPath: str
             {guest ? "Log in and save" : "Log in"}
           </Link>
         </p>
-        <p style={{ textAlign: "center", marginTop: "18px", fontSize: "12px" }}><Link href="/privacy" style={{ color: "var(--bl-6b5c42)" }}>Privacy</Link></p>
+        <p style={{ textAlign: "center", marginTop: "18px", fontSize: "12px" }}><Link href="/contact" style={{ color: "var(--bl-6b5c42)" }}>Questions? Contact us</Link> · <Link href="/privacy" style={{ color: "var(--bl-6b5c42)" }}>Privacy</Link></p>
       </div>
     </div>
   )

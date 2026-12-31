@@ -5,6 +5,7 @@
 ## Facts
 
 - Price: currently free. No payment details are needed to sign up, and no discount code is needed.
+- Contact: https://www.booklogapp.com/contact is a short form for questions before signing up. No account is needed to use it.
 - Works in a web browser on phone, tablet and computer. There is no app store download.
 - Shelves: Reading, Want to Read, Completed, My Recommendations and On Hold.
 - Add books by searching title or author, or by scanning a barcode.
@@ -23,5 +24,9 @@
 - [Goodreads alternative](https://www.booklogapp.com/goodreads-alternative): Goodreads import and CSV export
 - [StoryGraph alternative](https://www.booklogapp.com/storygraph-alternative): a simpler reading log
 - [Bookmory alternative](https://www.booklogapp.com/bookmory-alternative): a reading log in the browser
+- [Free book tracker](https://www.booklogapp.com/free-book-tracker): a free book tracker with no paid tier, no credit card and no discount code
+- [Track the books you have read](https://www.booklogapp.com/track-books-i-have-read): log finished books with dates, ratings, notes and reading stats
+- [Import and export](https://www.booklogapp.com/book-tracker-import-export): Goodreads CSV import, and your library as a CSV export
+- [Contact](https://www.booklogapp.com/contact): ask a question before signing up, no account needed
 - [Privacy](https://www.booklogapp.com/privacy): how reader data is handled
 - [Sign up](https://www.booklogapp.com/signup): create a free account

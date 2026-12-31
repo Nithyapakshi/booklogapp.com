@@ -93,5 +93,5 @@ test('Goodreads-alternative page is public, listed for crawlers, and leads to si
  assert.match(p,/canonical: `\$\{PUBLIC_ORIGIN\}\/goodreads-alternative`/)
  assert.match(p,/href="\/signup" className=\{home\.cta\}>Import from Goodreads/)
  assert.doesNotMatch(p,/20\d\d reading year/)
- assert.match(read('app/robots.ts'),/allow: \["\/", "\/home", "\/book\/", "\/goodreads-alternative", "\/storygraph-alternative", "\/bookmory-alternative", "\/best-book-tracker-app", "\/share-book-recommendations", "\/privacy"\]/)
+ assert.match(read('app/robots.ts'),/allow: \["\/", "\/home", "\/book\/", "\/goodreads-alternative", "\/storygraph-alternative", "\/bookmory-alternative", "\/best-book-tracker-app", "\/share-book-recommendations", "\/free-book-tracker", "\/track-books-i-have-read", "\/book-tracker-import-export", "\/contact", "\/privacy"\]/)
 })
