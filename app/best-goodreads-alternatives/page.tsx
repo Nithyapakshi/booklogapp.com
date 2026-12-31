@@ -7,7 +7,7 @@ import styles from "./page.module.css"
 import QuickAnswers from "@/components/quick-answers"
 import { PUBLIC_ORIGIN } from "@/lib/public-discovery"
 import { LANDING_LINKS } from "@/lib/comparison-pages"
-import { APPS, ALTERNATIVES_ANSWERS, CHECKED_ON } from "@/lib/goodreads-alternatives"
+import { APPS, ALTERNATIVES_ANSWERS, BOOKLOG_STRENGTHS, CHECKED_ON } from "@/lib/goodreads-alternatives"
 import { organization, webApplication, jsonLd } from "@/lib/structured-data"
 
 // Public comparison of free Goodreads alternatives, BookLog included and labelled as ours.
@@ -71,8 +71,18 @@ export default function BestGoodreadsAlternativesPage() {
 
         <section className={landing.steps} aria-labelledby="alternatives-choose">
           <h2 id="alternatives-choose" className={landing.sectionTitle}>Which one suits you?</h2>
+          {APPS.filter(a => a.own).map(a => (
+            <div key={a.name} className={styles.featured}>
+              <h3>Choose {a.name} if<span className={styles.tag}>Our app</span></h3>
+              <p>{a.choose}</p>
+              <ul>
+                {BOOKLOG_STRENGTHS.map(s => <li key={s.title}><strong>{s.title}</strong><span>{s.text}</span></li>)}
+              </ul>
+              <div><Link href="/home/find" className={home.cta}>Find a book now, no account needed</Link></div>
+            </div>
+          ))}
           <div className={styles.choices}>
-            {APPS.map(a => (
+            {APPS.filter(a => !a.own).map(a => (
               <div key={a.name} className={styles.choice}>
                 <h3>Choose {a.name} if</h3>
                 <p>{a.choose}</p>

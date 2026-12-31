@@ -13,7 +13,15 @@
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 40px}
 .choice h3{font:normal 20px/1.25 Georgia,serif;margin:0 0 6px;color:var(--home-ink)}
 .choice p{font-size:14px;line-height:1.65;margin:0;color:var(--home-muted)}
+.featured{background:var(--home-library);border-radius:14px;padding:28px;display:flex;flex-direction:column;gap:14px}
+.featured h3{font:normal 24px/1.25 Georgia,serif;margin:0;color:var(--home-ink)}
+.featured p{font-size:15px;line-height:1.65;margin:0;max-width:720px;color:var(--home-panel-muted)}
+.featured ul{list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.featured li{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.6;color:var(--home-panel-muted)}
+.featured strong{font-size:15px;color:var(--home-ink)}
 @media(max-width:700px){
+.featured{padding:22px 18px;margin:0 -6px}
+.featured ul{grid-template-columns:1fr;gap:14px}
 .intro{padding:28px 22px 24px}
 .tableWrap{padding:0 22px}
 .table,.table tbody,.table tr,.table th,.table td{display:block}
