@@ -10,7 +10,7 @@ test("recommendations action accepts an exclusion list for Show me more", () => 
 test("discover persists history per user and offers show-more and clear", () => {
   const s = read("app/books/page.tsx")
   assert.match(s, /booklog\.discover:\$\{discoverUser\.id\}/)
-  assert.match(s, /localStorage\.setItem\(discoverKey/)
+  assert.match(s, /sessionStorage\.setItem\(discoverKey/)
   assert.match(s, /Show me more/)
   assert.match(s, /getAIBookRecommendations\(await aiToken\(\), prompt, \[\.\.\.seen/)
 })

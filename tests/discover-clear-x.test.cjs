@@ -1,20 +1,41 @@
-const test = require("node:test"), assert = require("node:assert"), fs = require("fs")
+const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), ts = require("typescript")
 const s = fs.readFileSync("app/books/page.tsx", "utf8")
+const m = { exports: {} }
+new Function("require", "module", "exports", ts.transpileModule(fs.readFileSync("lib/discover-session.ts", "utf8"), { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText)(() => ({}), m, m.exports)
+const body = (from, to) => s.slice(s.indexOf(from), s.indexOf(to, s.indexOf(from)))
 
 test("discover search: a clear x appears only when there is text", () => {
   assert.match(s, /const clearField = \(label: string\) => prompt \? \(/, "helper renders only when prompt has text")
-  assert.match(s, /onClick=\{\(\) => setPrompt\(""\)\}/, "tapping it empties the field")
   assert.strictEqual((s.match(/clearField\("Clear the search"\)/g) || []).length, 2, "both the phone bar and the desktop box use it")
 })
 
 test("discover search: the x never submits the form and never changes the field size", () => {
   assert.match(s, /aria-label=\{label\}/, "the button is labelled")
-  assert.match(s, /type="button"[\s\S]{0,80}setPrompt\(""\)/, "a plain button, not a submit")
+  assert.match(s, /type="button" onClick=\{\(\) => handleClearHistory\("field"\)\}/, "a plain button, not a submit")
   assert.match(s, /position: "absolute"/, "overlaid on the field, outside the flow")
   assert.match(s, /paddingRight: prompt \?/, "typed text never runs under the x")
   assert.doesNotMatch(s, /(height|minHeight): prompt \?/, "the field height never changes")
 })
 
-test("discover search: clearing the results is still the separate Clear link", () => {
-  assert.match(s, /const handleClearHistory = \(\) => \{/, "results Clear link untouched")
+// Owner, 1 Jan 2027: the x emptied the words but kept the books, and Clear did the reverse. Now both clear everything.
+test("discover search: the x and the Clear link both clear the words, the books and the saved search", () => {
+  assert.match(s, /onClick=\{\(\) => handleClearHistory\("link"\)\}/)
+  const clear = body('const handleClearHistory = (from: "field" | "link") =>', "const submitBtn")
+  for (const step of ["setRecommendations(null)", "setCatalogue(null)", 'setPrompt("")', "setIsLoading(false)", 'saveDiscover("", null, null)', "catalogueRun.current++"]) assert.ok(clear.includes(step), step)
+  assert.match(clear, /track\("discover\.cleared", \{ from \}\)/, "recorded, without the words")
+})
+test("discover search: an answer that lands after clearing is dropped", () => {
+  const ask = body("const handleSubmit = async", "const handleShowMore"), more = body("const handleShowMore = async", "const handleClearHistory")
+  assert.ok(ask.indexOf("if (run !== catalogueRun.current) return") < ask.indexOf("setRecommendations(results)"))
+  assert.ok(more.indexOf("if (run !== catalogueRun.current) return") < more.indexOf("setRecommendations(merged)"))
+  for (const f of [ask, more]) assert.match(f, /finally \{\n\s+if \(run === catalogueRun\.current\)/, "an old search never ends the loading state of a new one")
+})
+test("discover search: a saved search lasts for one visit", () => {
+  const now = 1e12, min = 60 * 1000
+  assert.equal(m.exports.isCurrentVisit(now - 5 * min, now), true)
+  assert.equal(m.exports.isCurrentVisit(now - 59 * min, now), true)
+  assert.equal(m.exports.isCurrentVisit(now - 61 * min, now), false)
+  for (const bad of [undefined, null, "x", NaN]) assert.equal(m.exports.isCurrentVisit(bad, now), false)
+  assert.doesNotMatch(s, /localStorage\.(get|set)Item\(discoverKey/, "never kept past the browser tab")
+  assert.match(s, /localStorage\.removeItem\(discoverKey\)/, "searches saved by the old version are removed")
 })

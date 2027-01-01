@@ -1,5 +1,5 @@
 "use client"
-import React, { useRef, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 
 const serif = { fontFamily: "Georgia, 'Times New Roman', serif" }
@@ -33,14 +33,47 @@ export function DiscoverCard({ book, onOpen, onDismiss, width }: { book: Carouse
   )
 }
 
-export function DiscoverRowView({ rowKey, title, subtitle, books, mobile, onOpen, onDismiss, actions }: {
+export function DiscoverRowView({ rowKey, title, subtitle, books, mobile, onOpen, onDismiss, actions, resetToken, revealToken }: {
   rowKey: string; title: string; subtitle?: string; books: CarouselBook[]; mobile: boolean
   onOpen: (b: CarouselBook) => void; onDismiss: (b: CarouselBook) => void; actions?: React.ReactNode
+  resetToken?: string | number
+  revealToken?: string | number
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [all, setAll] = useState(false)
+  // True once the reader has taken hold of this row. A swipe, a wheel, a key or an arrow tap sets it, so new cards
+  // arriving afterwards never pull the row out from under them.
+  const touched = useRef(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const mark = () => { touched.current = true }
+    el.addEventListener("pointerdown", mark, { passive: true })
+    el.addEventListener("wheel", mark, { passive: true })
+    el.addEventListener("keydown", mark)
+    return () => {
+      el.removeEventListener("pointerdown", mark)
+      el.removeEventListener("wheel", mark)
+      el.removeEventListener("keydown", mark)
+    }
+  }, [])
+  // A new search starts the row at its beginning, whatever the reader did with the last one.
+  useEffect(() => {
+    const el = ref.current
+    if (el) el.scrollLeft = 0
+    touched.current = false
+  }, [resetToken])
+  // A search's row fills in two steps: the AI picks, then the catalogue matches inserted in front of them. Scroll
+  // snapping re-snaps to the card the reader was already looking at, which leaves the new matches off to the left and
+  // out of sight (measured at 580px on a 390px phone), so the row returns to its start when the matches land - unless
+  // the reader has already taken hold of the row, in which case their place wins. Expanding the row, dismissing a card
+  // and asking for more change neither token, so those leave the scroll position exactly where it was.
+  useEffect(() => {
+    const el = ref.current
+    if (el && !touched.current) el.scrollLeft = 0
+  }, [revealToken])
   const width = mobile ? 104 : 128
-  const scrollBy = (dir: number) => ref.current?.scrollBy({ left: dir * (width + 12) * 4, behavior: "smooth" })
+  const scrollBy = (dir: number) => { touched.current = true; ref.current?.scrollBy({ left: dir * (width + 12) * 4, behavior: "smooth" }) }
   const link: React.CSSProperties = { fontSize: 11, color: "var(--bl-8a7560)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline", ...sans }
   return (
     <section data-testid="discover-row" data-row-key={rowKey} style={{ marginTop: 20 }}>
