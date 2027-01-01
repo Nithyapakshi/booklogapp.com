@@ -89,8 +89,10 @@ export function rankSearchResults(query: string, books: BookSearchResult[]): Boo
     const exactTitle = typedTitle || core(title) === qCore || core(base) === qCore
     const exactAuthor = author === q
     const phrase = title.includes(q) || author.includes(q)
-    // The title exactly as typed stays ahead of one that differs only by its article.
-    const score = typedTitle ? 120 : exactTitle ? 115 : exactAuthor ? 110 : phrase ? 85 : Math.round(coverage * 70)
+    // The title exactly as typed stays ahead of one that differs only by its article. A reader who typed an article
+    // more likely has the wrong one ("A" for "The") than one too many.
+    const swapped = qCore !== q && core(base) !== base
+    const score = typedTitle ? 120 : exactTitle ? (swapped ? 117 : 115) : exactAuthor ? 110 : phrase ? 85 : Math.round(coverage * 70)
     return { book, index, title, base, author, exactTitle, exactAuthor, score, coverage, quality: Number(!!book.cover) * 4 + Number(!!book.description) * 2 + Number(!!book.publishedYear) }
   }).filter(x => x.score >= 55 && x.coverage >= 0.75)
   const hasExactAuthor = ranked.some(x => x.score === 110)
@@ -162,8 +164,20 @@ function openLibraryCover(doc: { title: string; cover_i?: unknown; editions?: { 
   return Number.isSafeInteger(id) && Number(id) > 0 ? `https://covers.openlibrary.org/b/id/${id}-M.jpg` : ""
 }
 
-// Free fallback used only when Google Books keeps failing: Open Library free-text search.
+// Free fallback used only when Google Books keeps failing: Open Library free-text search. Open Library requires every
+// word, so "The Reluctant Spy" never returns "A Reluctant Spy". A search that starts with an article also asks without
+// it; the results as typed stay first.
 async function openLibrarySearch(query: string, editionOnly: boolean): Promise<BookSearchResult[]> {
+  const bare = query.trim().replace(/^(?:the|an?)\s+(?=\S)/i, "")
+  const [typed, without] = await Promise.all([
+    openLibraryQuery(query, editionOnly),
+    bare !== query.trim() ? openLibraryQuery(bare, editionOnly) : Promise.resolve([]),
+  ])
+  const seen = new Set(typed.map(b => b.id))
+  return [...typed, ...without.filter(b => !seen.has(b.id))]
+}
+
+async function openLibraryQuery(query: string, editionOnly: boolean): Promise<BookSearchResult[]> {
   try {
     const fields = "key,title,author_name,cover_i,first_publish_year,subject" + (editionOnly ? ",editions,editions.key,editions.title,editions.cover_i" : "")
     const u = new URLSearchParams({ q: query, limit: "20", language: "eng", fields })

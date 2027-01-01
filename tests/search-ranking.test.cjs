@@ -44,3 +44,23 @@ test('an exact author leads and co-written books follow, never a biography', () 
 test('the same book with and without its article shows once', () => {
   assert.deepEqual(ids('The Hobbit', [b('no', 'Hobbit', 'Tolkien'), b('yes', 'The Hobbit', 'Tolkien')]), ['yes'])
 })
+test('with both catalogues busy with the same title, the swapped article ranks above the missing one', () => {
+  assert.deepEqual(ids('The Reluctant Spy', [kiriakou, b('fraser', 'Reluctant Spy', 'Arianna Fraser'), goodman]), ['kiriakou', 'goodman', 'fraser'])
+})
+test('the Open Library fallback also asks without the leading article, typed results first', async () => {
+  const asked = []
+  const doc = (key, title, author) => ({ key, title, author_name: [author] })
+  const fetch = async url => {
+    if (String(url).includes('googleapis')) return { ok: false, status: 503 }
+    const q = new URL(url).searchParams.get('q'); asked.push(q)
+    const typed = [doc('/works/1', 'The Reluctant Spy', 'John Kiriakou')]
+    return { ok: true, json: async () => ({ docs: /^the /i.test(q) ? typed : [doc('/works/2', 'A Reluctant Spy', 'David Goodman'), ...typed] }) }
+  }
+  const m = { exports: {} }
+  new Function('require', 'module', 'exports', 'fetch', 'process', ts.transpileModule(fs.readFileSync('lib/google-books-api.ts', 'utf8'), { compilerOptions: { module: 'commonjs', target: 'es2020' } }).outputText)(() => ({}), m, m.exports, fetch, { env: {} })
+  assert.deepEqual((await m.exports.searchGuestBooks('The Reluctant Spy')).map(x => x.author), ['John Kiriakou', 'David Goodman'])
+  assert.deepEqual(asked, ['The Reluctant Spy', 'Reluctant Spy'])
+  asked.length = 0
+  await m.exports.searchGuestBooks('Dune')
+  assert.deepEqual(asked, ['Dune'], 'no second request without an article')
+})
