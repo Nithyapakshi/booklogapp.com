@@ -8,6 +8,11 @@ export const GOAL_LINE_MIN_BOOKS = 3 // below this My Books shows the starter su
 const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`
 export const goalBooks = books
 
+// The My Books line once a goal is set: "8 of 24 books in 2027".
+export function goalProgress(done: number, target: number, year: number): string {
+  return `${Math.max(0, done)} of ${books(target)} in ${year}`
+}
+
 // What the reader typed, as digits only (at most 3). Empty stays empty.
 export function cleanGoalInput(text: string): string {
   return text.replace(/\D/g, "").slice(0, 3)
