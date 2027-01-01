@@ -48,6 +48,7 @@ import { StatsTab } from "@/components/stats-tab"
 import { GoalCard, GoalLine } from "@/components/reading-goal"
 import { useReadingGoal } from "@/hooks/use-reading-goal"
 import { GOAL_LINE_MIN_BOOKS } from "@/lib/reading-goal"
+import { readingStats } from "@/lib/reading-stats"
 import { shouldShowSurvey, isSurveyEligibleUser, latestAnswers, provenanceLine, buildSurveySpecs, type SurveyEvent, type SurveyAnswers } from "@/lib/survey"
 import { track, trackDailyOpen } from "@/lib/usage"
 import { recordSignupSource } from "@/lib/signup-source"
@@ -739,6 +740,8 @@ function BooksLibraryContent() {
   const isDemo = useDemoAccount(user?.id)
   // Yearly reading goal: not for demo libraries (one login shared by every visitor).
   const readingGoal = useReadingGoal(isDemo === false ? user?.id : undefined)
+  // The same count the Stats goal card uses, from the books already on the page.
+  const goalDone = React.useMemo(() => readingGoal.target === null ? 0 : readingStats(books).finishedThisYear, [books, readingGoal.target])
   // New accounts only: record once which link or site brought them (lib/signup-source.ts).
   useEffect(() => { if (user && isDemo === false) recordSignupSource(user) }, [user?.id, isDemo])
   const [choosingNext, setChoosingNext] = useState(false)
@@ -1150,7 +1153,7 @@ function BooksLibraryContent() {
                 <BookSearch onAdded={openAddedBook} />
               </div>
               <StarterBooksLine onAdded={openAddedBook} />
-              {user && !guestWelcome && !loading && !loadError && Object.values(books).flat().length >= GOAL_LINE_MIN_BOOKS && <GoalLine goal={readingGoal} userId={user.id} onOpenStats={() => { track("goal.stats_opened"); handleSidebarTab("stats") }} />}
+              {user && !guestWelcome && !loading && !loadError && Object.values(books).flat().length >= GOAL_LINE_MIN_BOOKS && <GoalLine goal={readingGoal} done={goalDone} userId={user.id} onOpenStats={() => { track("goal.stats_opened"); handleSidebarTab("stats") }} />}
               <div className="flex items-center justify-between mb-3">
                 <ul className="flex gap-2 overflow-x-auto md:flex-wrap" style={{ scrollbarWidth: "none", flexShrink: 1, minWidth: 0 }}>
                   {tabs.map((tab) => (
