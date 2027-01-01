@@ -41,6 +41,19 @@ export function goalPercent(done: number, target: number): number {
   return target > 0 ? Math.min(100, Math.max(0, Math.round((done / target) * 100))) : 0
 }
 
+// Days in the goal's year, and which day today is: the ring shows "Day 12 of 365" beside the goal, so a reader sees how
+// much of the year is gone next to how much of the goal is done.
+export function goalDaysInYear(year: number): number {
+  const days = Math.round((new Date(year + 1, 0, 1).getTime() - new Date(year, 0, 1).getTime()) / 86400000)
+  return days > 0 ? days : 365
+}
+export function goalDayOfYear(now: Date, year: number): number {
+  if (!Number.isFinite(now.getTime()) || now.getFullYear() < year) return 1
+  if (now.getFullYear() > year) return goalDaysInYear(year)
+  // Calendar days, so the count changes at midnight and a clock change never moves it.
+  return Math.round((Date.UTC(year, now.getMonth(), now.getDate()) - Date.UTC(year, 0, 1)) / 86400000) + 1
+}
+
 // The line under the bar. Never says a reader is behind.
 export function goalNote(done: number, target: number, year: number): string {
   if (done <= 0) return `Your first finished book of ${year} will show here. Only books with a ${year} finish date count.`
