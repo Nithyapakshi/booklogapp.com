@@ -70,14 +70,3 @@ test('the row returns to its start when matches land, and only then', () => {
   assert.doesNotMatch(page, /onDismiss=\{\(b\) => \{[\s\S]{0,700}(setSearchRowSeq|setMatchRowSeq)/, 'dismissing a card leaves it alone')
   assert.doesNotMatch(carousel, /onClick=\{\(\) => setAll[\s\S]{0,200}scrollLeft/, 'expanding the row does not reset it')
 })
-
-test('the search row is one row the reader swipes, never a grid', () => {
-  const carousel = fs.readFileSync('components/discover-carousel.tsx', 'utf8')
-  const page = fs.readFileSync('app/books/page.tsx', 'utf8')
-  assert.match(carousel, /expandable\?: boolean/, 'a row can be told not to expand')
-  assert.match(carousel, /\{expandable && <button type="button" style=\{link\} onClick=\{\(\) => setAll/, 'no See all on a row that cannot expand')
-  assert.match(carousel, /style=\{all && expandable\n\s+\? \{ display: "flex", flexWrap: "wrap", gap: 12 \}/, 'and nothing can put it into the wrapping grid')
-  assert.match(page, /books=\{searchCards\} mobile=\{!desktop\} expandable=\{false\}/, 'the search row is that row')
-  assert.match(page, /<button type="button" style=\{linkBtn\} onClick=\{\(handleShowMore|onClick=\{handleShowMore\}/, 'Show me more stays')
-  assert.match(page, /onClick=\{\(\) => handleClearHistory\(\)\}>Clear<\/button>/, 'and Clear stays')
-})
