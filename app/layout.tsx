@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { BookProvider } from "@/lib/book-context"
 import { SourceCapture } from "@/components/source-capture"
 import { WebAnalytics } from "@/components/web-analytics"
+import { CAPTURE_INSTALL_PROMPT } from "@/lib/install-prompt"
 
 export const metadata: Metadata = {
   title: "BookLog - Track Your Reading Journey",
@@ -33,6 +34,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-background">
+        <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_PROMPT }} />
         <SourceCapture />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="booklog-theme" disableTransitionOnChange>
         <AuthProvider>

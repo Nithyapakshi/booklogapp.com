@@ -14,8 +14,8 @@ test('the Android bar carries the approved words, one line and one button', () =
 })
 
 test('it appears only when the browser has offered its own prompt', () => {
-  assert.match(banner, /window\.addEventListener\("beforeinstallprompt", onPrompt\)/, 'it waits for the browser')
-  assert.match(banner, /event\.preventDefault\(\)/, 'and takes the event over so our button can open it')
+  assert.match(banner, /window\.addEventListener\(INSTALL_READY, onPrompt\)/, 'it waits for the browser')
+  assert.match(banner, /onPrompt\(\)\n/, 'and picks up an offer that came before the bar existed')
   assert.match(banner, /if \(!prompt\) return null/, 'no prompt offered means no Android bar')
   assert.match(banner, /await prompt\.prompt\(\)/, 'Install opens the browser prompt itself')
 })
@@ -71,4 +71,20 @@ test('the Share glyph is drawn inline in the sentence', () => {
   assert.match(banner, /const at = line\.indexOf\("Share"\)/, 'the glyph goes right before the word Share')
   assert.match(banner, /<ShareGlyph \/>/, 'drawn inline')
   assert.match(banner, /aria-hidden="true"[\s\S]{0,300}M6 1v8/, 'decoration for a screen reader, the real iOS shape for the eye')
+})
+
+test('an offer that comes before the library has loaded is kept for the bar', () => {
+  const ts = require('typescript'), m = { exports: {} }
+  new Function('module', 'exports', ts.transpileModule(fs.readFileSync('lib/install-prompt.ts', 'utf8'), { compilerOptions: { module: 'commonjs', target: 'es2020' } }).outputText)(m, m.exports)
+  const window = new EventTarget(); let told = 0, stopped = 0
+  window.addEventListener(m.exports.INSTALL_READY, () => told++)
+  new Function('window', m.exports.CAPTURE_INSTALL_PROMPT)(window)
+  const offer = new Event('beforeinstallprompt', { cancelable: true }); window.dispatchEvent(offer)
+  assert.equal(window.__booklogInstall, offer); assert.equal(told, 1); assert.equal(offer.defaultPrevented, true)
+  window.dispatchEvent(new Event('appinstalled')); assert.equal(window.__booklogInstall, null)
+  const layout = fs.readFileSync('app/layout.tsx', 'utf8')
+  assert.ok(layout.indexOf('CAPTURE_INSTALL_PROMPT }}') < layout.indexOf('<AuthProvider>'), 'it runs before the app does')
+})
+test('every step is recorded', () => {
+  for (const e of ['install.shown', 'install.clicked', 'install.answered', 'install.dismissed']) assert.ok(banner.includes(`track("${e}"`), e)
 })

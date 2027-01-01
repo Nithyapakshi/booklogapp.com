@@ -139,3 +139,7 @@ select count(*) as set_a_goal,
        count(*) filter (where exists (select 1 from usage_events_real e where e.user_id = g.user_id
          and e.created_at >= g.set_at + interval '7 days' and e.event not like 'email.%' and e.event <> 'account.source')) as came_back
 from first_goal g where g.set_at < now() - interval '7 days';
+
+-- 15. Install bar: visits that saw it, tapped Install, answered the browser's question, or closed it.
+select event, detail->>'platform' as platform, detail->>'outcome' as outcome, count(distinct user_id) as readers, count(*) as times
+from usage_events_real where event like 'install.%' group by 1, 2, 3 order by 4 desc;

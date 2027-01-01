@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
+import { INSTALL_READY } from "@/lib/install-prompt"
+import { track } from "@/lib/usage"
 
 // Android's own install prompt only exists while the browser is offering it. This is the shape of that event, which
 // TypeScript's DOM library does not describe.
@@ -9,6 +11,9 @@ type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice?: Promise
 // One session's dismissal, so the bar does not nag on every page the reader opens in that tab. Both bars share it: a
 // reader who has said no once on a phone has said no.
 const SESSION_KEY = "booklog.install.dismissed"
+// Counted once per session, so the numbers mean visits that saw the bar.
+const SHOWN_KEY = "booklog.install.shown"
+type InstallWindow = Window & { __booklogInstall?: InstallPrompt | null }
 
 // The two iPhone lines, word for word as the owner approved them on 1 Jan 2027. iOS gives a website no way to install
 // itself, so the bar can only point at the browser's own Share menu, and the line has to say where Share sits in that
@@ -51,23 +56,38 @@ export function InstallBanner() {
     const browser = iosBrowser(navigator.userAgent || "", navigator.maxTouchPoints || 0)
     if (browser) { setIos(browser); setHidden(false) }
 
-    const onPrompt = (event: Event) => {
-      // Chrome shows its own bar unless the page takes the event over. Taking it over is what lets our Install button
-      // open the prompt on the reader's tap.
-      event.preventDefault()
-      setPrompt(event as InstallPrompt)
+    // The offer is kept by the script in the page head (lib/install-prompt.ts), because it usually comes before this bar
+    // exists. Pick it up now if it is already there, or when it comes.
+    const onPrompt = () => {
+      const offer = (window as InstallWindow).__booklogInstall
+      if (!offer) return
+      setPrompt(offer)
       setHidden(false)
     }
+    onPrompt()
     const onInstalled = () => { setPrompt(null); setIos(null); setHidden(true) }
-    window.addEventListener("beforeinstallprompt", onPrompt)
+    window.addEventListener(INSTALL_READY, onPrompt)
     window.addEventListener("appinstalled", onInstalled)
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt)
+      window.removeEventListener(INSTALL_READY, onPrompt)
       window.removeEventListener("appinstalled", onInstalled)
     }
   }, [])
 
+  // "md:hidden" keeps the bar off wide screens, so a wide screen is not counted either.
+  const shown = !hidden && !!(ios || prompt)
+  const platform = ios ? `ios_${ios}` : "android"
+  useEffect(() => {
+    if (!shown || !window.matchMedia("(max-width: 767px)").matches) return
+    try {
+      if (sessionStorage.getItem(SHOWN_KEY)) return
+      sessionStorage.setItem(SHOWN_KEY, "1")
+    } catch { return }
+    track("install.shown", { platform })
+  }, [shown, platform])
+
   const dismiss = () => {
+    track("install.dismissed", { platform })
     setHidden(true)
     try { sessionStorage.setItem(SESSION_KEY, "1") } catch {}
   }
@@ -76,8 +96,14 @@ export function InstallBanner() {
     if (!prompt) return
     // The browser's own prompt takes over from here; our bar steps aside rather than sitting behind it.
     setHidden(true)
-    try { await prompt.prompt(); await prompt.userChoice } catch {}
+    track("install.clicked")
+    try {
+      await prompt.prompt()
+      const choice = await prompt.userChoice
+      if (choice) track("install.answered", { outcome: choice.outcome })
+    } catch {}
     setPrompt(null)
+    ;(window as InstallWindow).__booklogInstall = null // an offer can be used once
   }
 
   if (hidden) return null
