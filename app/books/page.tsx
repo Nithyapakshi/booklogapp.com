@@ -26,6 +26,7 @@ import { BookDetailsDialog } from "@/components/book-details-dialog"
 import { getAIBookRecommendations } from "@/app/actions/ai-recommendations"
 import { getCatalogueMatches } from "@/app/actions/catalogue-matches"
 import { addCatalogueRow } from "@/lib/discover-session"
+import { mergeSearchRow } from "@/lib/discover-search-row"
 import type { BookSearchResult } from "@/types"
 import { Textarea } from "@/components/ui/textarea"
 import { useBooks as useBooksContext, type BookStatus } from "@/lib/book-context"
@@ -241,6 +242,11 @@ function DiscoverTab() {
   const [catalogue, setCatalogue] = React.useState<BookSearchResult[] | null>(null)
   // Which search the catalogue row belongs to, so an answer that arrives late for an older search is dropped.
   const catalogueRun = React.useRef(0)
+  // Bumped when a new search starts, and again when catalogue matches actually land in front of the picks, so the
+  // carousel returns to its start instead of staying where scroll snapping left it. An answer with no matches changes
+  // nothing, so it does not bump.
+  const [searchRowSeq, setSearchRowSeq] = React.useState(0)
+  const [matchRowSeq, setMatchRowSeq] = React.useState(0)
   const [selectedBook, setSelectedBook] = React.useState<BookSearchResult | null>(null)
   const [selectedBookInLibrary, setSelectedBookInLibrary] = React.useState(false)
   const [dialogOpen, setDialogOpen] = React.useState(false)
@@ -448,6 +454,7 @@ function DiscoverTab() {
     setError(null)
     // The previous search's catalogue row belongs to the previous words: it goes as soon as a new search starts.
     setCatalogue(null)
+    setSearchRowSeq(n => n + 1)
     track("discover.ask_ai")
     try {
       // The picks are the answer the reader is waiting for, so nothing else is allowed in front of them: the AI
@@ -461,6 +468,9 @@ function DiscoverTab() {
         .then(found => {
           if (run !== catalogueRun.current) return
           setCatalogue(found)
+          // Real matches arrive in front of the picks, so the row goes back to its start to show them. An empty answer
+          // has nothing to show and leaves the row where it is.
+          if (found.length) setMatchRowSeq(n => n + 1)
           saveCatalogueRow(found)
         })
         .catch(() => {})
@@ -516,12 +526,10 @@ function DiscoverTab() {
   ) : null
 
   const linkBtn: React.CSSProperties = { fontSize: 11, color: "var(--bl-8a7560)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline", fontFamily: "'DM Sans', sans-serif" }
-  const aiBooks = (recommendations || []).map(r => ({ id: r.id, title: r.title, author: r.author, cover: r.cover, badge: findInLibrary(r.id, r.title, r.author) ? "In library" : undefined }))
-  // A book the picks already show is not repeated under the catalogue section.
-  const aiKeysShown = new Set((recommendations || []).map(r => bookKey(r.title, r.author)))
-  const catalogueBooks = (catalogue || []).filter((c: BookSearchResult) => !aiKeysShown.has(bookKey(c.title, c.author)))
-    .map((c: BookSearchResult) => ({ id: c.id, title: c.title, author: c.author, cover: c.cover, badge: findInLibrary(c.id, c.title, c.author) ? "In library" : undefined }))
-  const hasAnything = !!recommendations || shownRows.length > 0 || !!topPick || surveyRows.length > 0 || catalogueBooks.length > 0
+  // One row for the search: the catalogue's real matches lead, the AI picks follow. A book in both shows once.
+  const searchBooks = mergeSearchRow(catalogue, recommendations)
+  const searchCards = searchBooks.map((b: BookSearchResult) => ({ id: b.id, title: b.title, author: b.author, cover: b.cover, badge: findInLibrary(b.id, b.title, b.author) ? "In library" : undefined }))
+  const hasAnything = !!recommendations || shownRows.length > 0 || !!topPick || surveyRows.length > 0 || searchCards.length > 0
   const rowStatus = refreshStatus(rowsLoading, rowsTimedOut, rowsFailed)
 
   return (
@@ -571,39 +579,37 @@ function DiscoverTab() {
         </div>
       )}
 
-      {!isLoading && !error && recommendations && recommendations.length === 0 && catalogueBooks.length === 0 && (
+      {!isLoading && !error && recommendations && recommendations.length === 0 && searchCards.length === 0 && (
         <div role="status" style={{ background: "var(--bl-f5f0e8)", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "10px", padding: "1.25rem", marginTop: 14 }}>
           <p style={{ fontSize: "13px", color: "var(--bl-8a7560)" }}>No matches found for this request. Try a different description of what you want to read.</p>
         </div>
       )}
 
-      {!isLoading && recommendations && recommendations.length > 0 && (
+      {!isLoading && searchCards.length > 0 && (
         <DiscoverRowView
-          rowKey="ai" title="From your AI request" subtitle={`"${prompt.trim().slice(0, 80)}${prompt.trim().length > 80 ? "..." : ""}"`}
-          books={aiBooks} mobile={!desktop}
-          onOpen={(b) => { const r = recommendations.find(x => x.id === b.id && x.title === b.title); if (r) openCandidate(r, prompt.trim() ? `It matches what you asked for: "${prompt.trim().slice(0, 120)}".` : undefined) }}
+          rowKey="search" title="Books matching your search" resetToken={searchRowSeq} revealToken={matchRowSeq}
+          books={searchCards} mobile={!desktop}
+          onOpen={(b) => {
+            // A catalogue match opens as itself, with no AI reason attached; a pick keeps its reason.
+            const key = bookKey(b.title, b.author)
+            const pick = (recommendations || []).find((x: BookSearchResult) => bookKey(x.title, x.author) === key)
+            if (pick) { openCandidate(pick, prompt.trim() ? `It matches what you asked for: "${prompt.trim().slice(0, 120)}".` : undefined); return }
+            const match = (catalogue || []).find((x: BookSearchResult) => bookKey(x.title, x.author) === key)
+            if (match) openCandidate(match)
+          }}
           onDismiss={(b) => {
+            // The x removes that one book whichever list it came from, and the saved session follows both lists.
             dismissBook(b.title, b.author)
-            const next = recommendations.filter(x => !(x.id === b.id && x.title === b.title))
-            setRecommendations(next.length ? next : null); saveDiscover(prompt, next.length ? next : null, catalogue)
+            const key = bookKey(b.title, b.author)
+            const recs = (recommendations || []).filter((x: BookSearchResult) => bookKey(x.title, x.author) !== key)
+            const matches = (catalogue || []).filter((x: BookSearchResult) => bookKey(x.title, x.author) !== key)
+            setRecommendations(recs.length ? recs : null); setCatalogue(matches.length ? matches : null)
+            saveDiscover(prompt, recs.length ? recs : null, matches.length ? matches : null)
           }}
           actions={<>
             <button type="button" style={linkBtn} onClick={handleShowMore} disabled={isLoadingMore}>{isLoadingMore ? "Finding more..." : "Show me more"}</button>
             <button type="button" style={linkBtn} onClick={handleClearHistory}>Clear</button>
           </>}
-        />
-      )}
-
-      {!isLoading && catalogueBooks.length > 0 && (
-        <DiscoverRowView
-          rowKey="catalogue" title="Books matching your search" subtitle="By title or author"
-          books={catalogueBooks} mobile={!desktop}
-          onOpen={(b) => { const c = (catalogue || []).find((x: BookSearchResult) => x.id === b.id && x.title === b.title); if (c) openCandidate(c) }}
-          onDismiss={(b) => {
-            dismissBook(b.title, b.author)
-            const next = (catalogue || []).filter((x: BookSearchResult) => !(x.id === b.id && x.title === b.title))
-            setCatalogue(next.length ? next : null); saveDiscover(prompt, recommendations, next.length ? next : null)
-          }}
         />
       )}
 

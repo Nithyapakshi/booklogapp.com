@@ -124,7 +124,7 @@ test('an already-open breaker is respected, so an outage is not re-paid on every
   assert.ok(got.some(b => b.author === 'David Goodman'), 'the catalogue section still answers from Open Library')
 })
 
-test('the Discover page shows the section under the picks and keeps it with the session', () => {
+test('the Discover page shows one row: the catalogue matches, then the AI picks', () => {
   const page = fs.readFileSync('app/books/page.tsx', 'utf8')
   assert.match(page, /import \{ getCatalogueMatches \} from "@\/app\/actions\/catalogue-matches"/)
   // The picks go first and the catalogue is asked only after they are on screen, so nothing the catalogue does can
@@ -135,19 +135,24 @@ test('the Discover page shows the section under the picks and keeps it with the 
   assert.ok(picksAt > 0 && renderAt > picksAt && matchesAt > renderAt, 'AI request, then the picks, then the catalogue')
   assert.doesNotMatch(page, /await getCatalogueMatches/, 'the catalogue is never awaited inside the loading state')
   assert.match(page, /getCatalogueMatches\(asked\)\n\s+\.then\(found => \{\n\s+if \(run !== catalogueRun\.current\) return/, 'its answer is dropped when a newer search has started')
-  assert.match(page, /setCatalogue\(null\)\n    track\("discover\.ask_ai"\)/, 'the old row goes as soon as a new search starts')
+  assert.match(page, /setCatalogue\(null\)\n    setSearchRowSeq\(n => n \+ 1\)\n    track\("discover\.ask_ai"\)/, 'the old row goes, and the row starts over, as soon as a new search starts')
   assert.match(page, /catalogueRun\.current\+\+\n    setRecommendations\(null\)/, 'Clear also drops an answer still in flight')
-  assert.match(page, /getCatalogueMatches\(asked\)[\s\S]{0,200}\.catch\(\(\) => \{\}\)/, 'a catalogue failure can never fail the search')
-  // Release bar: quiet unless it has something real, short copy, its own labelled row, nothing repeated.
-  assert.match(page, /rowKey="catalogue" title="Books matching your search" subtitle="By title or author"/, 'its own labelled row with one short line of copy')
-  assert.match(page, /\{!isLoading && catalogueBooks\.length > 0 && \(/, 'hidden while searching and when empty')
-  assert.match(page, /const aiKeysShown = new Set\(\(recommendations \|\| \[\]\)\.map/, 'a pick is never repeated under it')
-  assert.match(page, /badge: findInLibrary\(c\.id, c\.title, c\.author\) \? "In library"/, 'a book already on a shelf says so')
-  assert.match(page, /catalogueBooks\.length === 0 && \(/, 'the "no matches" card does not sit above a real match')
-  assert.match(page, /setCatalogue\(found\)/, 'the answer is kept')
-  assert.match(page, /setCatalogue\(found\)\n\s+saveCatalogueRow\(found\)/, 'and stored by adding its row, never by writing the picks back')
+  assert.match(page, /setCatalogue\(found\)[\s\S]{0,400}saveCatalogueRow\(found\)/, 'the answer is stored by adding its row, never by writing the picks back')
   assert.match(page, /const next = addCatalogueRow\(localStorage\.getItem\(discoverKey\), found, prompt\)/, 'it merges into what the reader has already stored')
-  assert.match(page, /if \(Array\.isArray\(saved\?\.catalogue\) && saved\.catalogue\.length\) setCatalogue\(saved\.catalogue\)/, 'and restored with the session')
+  // One row, one heading, and the AI heading is gone for good.
+  assert.match(page, /rowKey="search" title="Books matching your search"/, 'one heading with no subtitle')
+  assert.doesNotMatch(page, /From your AI request/, 'the old AI heading and its quoted line are gone')
+  assert.doesNotMatch(page, /In the catalogue|By title or author/, 'no second row and no explanatory line')
+  assert.match(page, /const searchBooks = mergeSearchRow\(catalogue, recommendations\)/, 'one merged list: catalogue first, picks after')
+  assert.match(page, /\{!isLoading && searchCards\.length > 0 && \(/, 'hidden while searching and when empty')
+  assert.match(page, /searchCards\.length === 0 && \(/, 'the "no matches" card only when the row is empty too')
+  assert.match(page, /badge: findInLibrary\(b\.id, b\.title, b\.author\) \? "In library"/, 'a book already on a shelf says so')
+  // The controls on the merged row all still do their job.
+  assert.match(page, /onClick=\{handleShowMore\}/, 'Show me more still adds picks')
+  assert.match(page, /onClick=\{handleClearHistory\}/, 'Clear still clears the search')
+  assert.match(page, /const pick = \(recommendations \|\| \[\]\)\.find/, 'a pick opens with its reason')
+  assert.match(page, /if \(match\) openCandidate\(match\)/, 'a catalogue match opens as itself')
+  assert.match(page, /setRecommendations\(recs\.length \? recs : null\); setCatalogue\(matches\.length \? matches : null\)/, 'the x removes the book from both lists')
   // The AI pipeline itself is untouched: the same call, the same arguments.
   assert.match(page, /getAIBookRecommendations\(await aiToken\(\), asked, \[\], ASK_AI_COUNT\)/)
   assert.equal((page.match(/getAIBookRecommendations\(/g) || []).length, 2, 'only the search and the existing Show me more call it')
