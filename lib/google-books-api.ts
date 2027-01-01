@@ -242,37 +242,43 @@ export async function searchGuestBooks(query: string): Promise<BookSearchResult[
   return rankSearchResults(query, await searchBooksRaw(query, undefined, true))
 }
 
+// The Google leg on its own: one retried request, mapped to results. It carries no fallback and no circuit breaker,
+// so a caller that must not disturb the shared search path (see searchCatalogueMatches) can decide for itself what a
+// refusal means. Every other caller goes through searchBooksRaw below, which adds both.
+async function googleVolumes(query: string, apiKey: string | undefined): Promise<BookSearchResult[]> {
+  const response = await fetchWithRetry(
+    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=20&orderBy=relevance&printType=books&key=${apiKey}`,
+  )
+
+  if (!response.ok) {
+    throw new Error(`Google Books API error: ${response.status}`)
+  }
+
+  const data = await response.json()
+
+  if (!data.items || !Array.isArray(data.items)) {
+    return []
+  }
+
+  return data.items.map((item: any) => ({
+    id: item.id,
+    title: item.volumeInfo.title || "Unknown Title",
+    author: item.volumeInfo.authors ? item.volumeInfo.authors.join(", ") : "Unknown Author",
+    cover: item.volumeInfo.imageLinks?.thumbnail || "",
+    description: cleanText(item.volumeInfo.description || ""),
+    publishedYear: item.volumeInfo.publishedDate
+      ? Number.parseInt(item.volumeInfo.publishedDate.substring(0, 4))
+      : undefined,
+    genre: normaliseGenre(item.volumeInfo.categories),
+  }))
+}
+
 // Unranked Google Books results. Used where the caller does its own (fuzzy) matching.
 export async function searchBooksRaw(query: string, apiKey = process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY, editionOnly = false): Promise<BookSearchResult[]> {
   if (!query.trim()) return []
   try {
     if (googleDown()) throw new Error(CIRCUIT_OPEN_ERROR)
-    const response = await fetchWithRetry(
-      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=20&orderBy=relevance&printType=books&key=${apiKey}`,
-    )
-
-    if (!response.ok) {
-      throw new Error(`Google Books API error: ${response.status}`)
-    }
-
-    const data = await response.json()
-
-    if (!data.items || !Array.isArray(data.items)) {
-      return []
-    }
-
-    const books = data.items.map((item: any) => ({
-      id: item.id,
-      title: item.volumeInfo.title || "Unknown Title",
-      author: item.volumeInfo.authors ? item.volumeInfo.authors.join(", ") : "Unknown Author",
-      cover: item.volumeInfo.imageLinks?.thumbnail || "",
-      description: cleanText(item.volumeInfo.description || ""),
-      publishedYear: item.volumeInfo.publishedDate
-        ? Number.parseInt(item.volumeInfo.publishedDate.substring(0, 4))
-        : undefined,
-      genre: normaliseGenre(item.volumeInfo.categories),
-    }))
-    return books
+    return await googleVolumes(query, apiKey)
   } catch (error) {
     if (!(error instanceof Error && error.message === CIRCUIT_OPEN_ERROR)) {
       googleDownUntil = Date.now() + 5 * 60 * 1000
@@ -314,4 +320,31 @@ export async function getBookById(id: string, apiKey = process.env.NEXT_PUBLIC_G
     console.error("Error getting book by ID:", error)
     return null
   }
+}
+
+// Catalogue matches for one query, for the Discover page's section under the AI picks. Google Books answers first
+// (relevance ordered) and Open Library answers alongside it, not only when Google fails: a book can sit in one
+// catalogue and be missing from the other, and The Reluctant Spy by David Goodman is in Open Library and absent
+// from Google Books (owner, 1 Jan 2027). Both lists are ranked together by the same rules the Find-a-book box
+// uses, so the typed title still leads, editions listed twice collapse to one card, and workbooks stay out.
+// It runs on the server, so it uses the server key: the browser key is HTTP-referrer locked to the site's own pages
+// (CLAUDE.md) and a server call has no referrer to show, so Google would refuse it. It also never arms the shared
+// circuit breaker: a catalogue miss is a nice-to-have, and it must not be the thing that hides Google from the
+// reader's own Find-a-book search for five minutes.
+export async function searchCatalogueMatches(query: string, apiKey = process.env.GOOGLE_BOOKS_SERVER_KEY || process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY): Promise<BookSearchResult[]> {
+  if (!query.trim()) return []
+  // An open circuit is respected (no point paying the refusal twice) but never armed here: this call must not be the
+  // reason the reader's own search loses Google for five minutes.
+  let googleFailed = googleDown()
+  const [google, openLibrary] = await Promise.all([
+    googleFailed
+      ? Promise.resolve([] as BookSearchResult[])
+      : googleVolumes(query, apiKey).catch(() => { googleFailed = true; return [] as BookSearchResult[] }),
+    openLibrarySearch(query, true).catch(() => [] as BookSearchResult[]),
+  ])
+  const ranked = rankSearchResults(query, [...google, ...openLibrary])
+  // Google refused and Open Library found nothing: that is "we could not look", not "there is nothing". The caller
+  // needs the difference, or it remembers a bad minute as an empty catalogue for hours.
+  if (!ranked.length && googleFailed) throw new Error("Catalogue lookup failed")
+  return ranked
 }
