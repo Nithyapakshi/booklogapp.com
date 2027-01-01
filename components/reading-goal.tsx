@@ -1,7 +1,8 @@
 "use client"
 // Yearly reading goal.
 // - GoalLine: one closable line on My Books. It asks for a goal while there is none (January to October), and
-//   shows progress all year once there is one. Closing it hides both for that year.
+//   shows progress all year once there is one. Each state is closed separately, so hiding the question never
+//   hides progress later.
 // - GoalCard: progress at the top of Stats, counted from finish dates already in the library.
 // - GoalDialog: the one question, shared by both. Bottom sheet on phones, centred on wider screens.
 // Goals live in their own table; nothing here changes a book.
@@ -11,7 +12,7 @@ import { serif, sans, card, muted, nudge, heading, primaryButton } from "@/compo
 import { track } from "@/lib/usage"
 import type { ReadingGoal } from "@/hooks/use-reading-goal"
 import {
-  GOAL_MAX, GOAL_MIN, GOAL_PICKS, GOAL_START, cleanGoalInput, goalBooks, goalLineInSeason, goalLineKey,
+  GOAL_MAX, GOAL_MIN, GOAL_PICKS, GOAL_START, cleanGoalInput, goalBooks, goalLineInSeason, goalLineKey, goalProgressKey,
   goalNote, goalPace, goalPercent, goalProgress, parseGoal,
 } from "@/lib/reading-goal"
 
@@ -75,11 +76,12 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
   const [open, setOpen] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Hidden until the saved choice is read, so a closed line never flashes back.
-  const [closed, setClosed] = useState(true)
-  const key = goalLineKey(userId, goal.year)
+  const [choice, setChoice] = useState<{ key: string; closed: boolean } | null>(null)
+  const key = goal.target === null ? goalLineKey(userId, goal.year) : goalProgressKey(userId, goal.year)
   useEffect(() => {
-    try { setClosed(window.localStorage.getItem(key) === "closed") } catch { setClosed(false) }
+    try { setChoice({ key, closed: window.localStorage.getItem(key) === "closed" }) } catch { setChoice({ key, closed: false }) }
   }, [key])
+  const closed = choice?.key !== key || choice.closed
   const visible = goal.ready && goal.target === null && !closed && goalLineInSeason(new Date())
   // Counted once per reader, year and browser.
   useEffect(() => {
@@ -94,8 +96,8 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
   useEffect(() => {
     if (!progress) return
     try {
-      if (window.localStorage.getItem(`${key}-progress`)) return
-      window.localStorage.setItem(`${key}-progress`, "seen")
+      if (window.localStorage.getItem(key)) return
+      window.localStorage.setItem(key, "seen")
     } catch { return }
     track("goal.progress_shown")
   }, [progress, key])
@@ -110,7 +112,7 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
   }
   if (!visible && !progress) return null
   const close = () => {
-    setClosed(true)
+    setChoice({ key, closed: true })
     track("goal.line_closed", { state: progress ? "progress" : "ask" })
     try { window.localStorage.setItem(key, "closed") } catch { /* hidden for this visit only */ }
   }

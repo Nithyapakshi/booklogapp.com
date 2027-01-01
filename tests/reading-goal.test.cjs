@@ -78,11 +78,12 @@ test("the progress line reads properly for one book, several, and past the goal"
   assert.equal(G.goalProgress(1, 12, 2027), "1 of 12 books in 2027")
   assert.equal(G.goalProgress(27, 24, 2027), "27 of 24 books in 2027")
 })
-test("My Books shows progress or the question, never both, and one close hides either", () => {
+test("My Books shows progress or the question, never both, and hiding the question never hides progress", () => {
   assert.match(comp, /const visible = goal\.ready && goal\.target === null && !closed && goalLineInSeason/)
   assert.match(comp, /const progress = goal\.ready && goal\.target !== null && !closed && !justSaved/)
   assert.doesNotMatch(comp.match(/const progress = .*/)[0], /InSeason/, "progress shows all year")
-  assert.equal([...comp.matchAll(/setItem\(key, "closed"\)/g)].length, 1)
+  assert.notEqual(G.goalLineKey("a", 2027), G.goalProgressKey("a", 2027))
+  assert.match(comp, /const key = goal\.target === null \? goalLineKey\(userId, goal\.year\) : goalProgressKey\(userId, goal\.year\)/)
   assert.match(comp, /track\("goal\.progress_shown"\)/)
   assert.ok(comp.indexOf("Goal set:") < comp.indexOf("!visible && !progress"), "the saved confirmation comes first")
 })
