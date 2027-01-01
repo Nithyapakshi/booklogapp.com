@@ -68,7 +68,7 @@ export function isNewerEdition(a: { cover?: string; publishedYear?: number }, b:
 }
 
 // Books made about another book. They never sit behind an exact title match, unless the reader typed the word.
-const DERIVATIVE = /\b(?:workbook|summary|summaries|summarized|study guide|reading guide|companion guide|unofficial|analysis of|notes on|trivia|cliffsnotes|sparknotes|conversation starters|key takeaways|box set|boxed set|collection set)\b/
+const DERIVATIVE = /\b(?:workbook|journal|tracker|planner|log ?book|notebook|cheat sheet|quiz|summary|summaries|summarized|study guide|reading guide|companion guide|unofficial|analysis of|notes on|trivia|cliffsnotes|sparknotes|conversation starters|key takeaways|box set|boxed set|collection set)\b/
 
 export function rankSearchResults(query: string, books: BookSearchResult[]): BookSearchResult[] {
   const normalise = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
@@ -103,8 +103,9 @@ export function rankSearchResults(query: string, books: BookSearchResult[]): Boo
   // search. Translations, workbooks and books about the matched book are still left out.
   const strong = (x: typeof ranked[number]) => {
     if (hasExactAuthor) return hasPhrase(x.author, q)
-    if (!hasPhrase(x.title, words.length > 1 ? qCore : q)) return false
-    if (core(normalise(x.book.title.replace(/\([^)]*\)/g, " "))) === qCore) return false
+    // Brackets hold a language or a series name, and " / " joins the titles of a bundle: neither is the title itself.
+    const plain = normalise(x.book.title.replace(/\([^)]*\)/g, " "))
+    if (!hasPhrase(plain, words.length > 1 ? qCore : q) || core(plain) === qCore || x.book.title.includes(" / ")) return false
     if (DERIVATIVE.test(x.title) && !DERIVATIVE.test(q)) return false
     return !exactAuthors.some(a => hasPhrase(x.title, a))
   }

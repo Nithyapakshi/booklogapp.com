@@ -64,3 +64,8 @@ test('the Open Library fallback also asks without the leading article, typed res
   await m.exports.searchGuestBooks('Dune')
   assert.deepEqual(asked, ['Dune'], 'no second request without an article')
 })
+test('journals, trackers, bundles and bracketed series names stay out (seen on preview, 1 Jan)', () => {
+  assert.deepEqual(ids('Atomic Habits', [b('ok', 'Atomic Habits', 'James Clear'), b('j', 'Atomic Habits Journal', 'X'), b('d', 'Atomic Habits Daily Journal', 'Y'), b('t', 'Atomic Habits Tracker', 'Z')]), ['ok'])
+  assert.deepEqual(ids('The Midnight Library', [b('ok', 'The Midnight Library', 'Matt Haig'), b('set', 'The Thursday Murder Club / The Midnight Library / Hamnet', 'Richard Osman, Matt Haig'), b('series', 'Liar (Midnight Library)', 'Damien Graves')]), ['ok'])
+  assert.deepEqual(ids('The Notebook', [b('n', 'The Notebook', 'Nicholas Sparks')]), ['n'])
+})
