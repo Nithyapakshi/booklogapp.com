@@ -621,7 +621,7 @@ function DiscoverTab() {
       {searchCards.length > 0 && (
         <DiscoverRowView
           rowKey="search" title="Books matching your search" resetToken={searchRowSeq} revealToken={matchRowSeq}
-          books={searchCards} mobile={!desktop}
+          books={searchCards} mobile={!desktop} expandable={false}
           onOpen={(b) => {
             // A catalogue match opens as itself, with no AI reason attached; a pick keeps its reason.
             const key = bookKey(b.title, b.author)

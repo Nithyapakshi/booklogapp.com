@@ -33,11 +33,13 @@ export function DiscoverCard({ book, onOpen, onDismiss, width }: { book: Carouse
   )
 }
 
-export function DiscoverRowView({ rowKey, title, subtitle, books, mobile, onOpen, onDismiss, actions, resetToken, revealToken }: {
+export function DiscoverRowView({ rowKey, title, subtitle, books, mobile, onOpen, onDismiss, actions, resetToken, revealToken, expandable = true }: {
   rowKey: string; title: string; subtitle?: string; books: CarouselBook[]; mobile: boolean
   onOpen: (b: CarouselBook) => void; onDismiss: (b: CarouselBook) => void; actions?: React.ReactNode
   resetToken?: string | number
   revealToken?: string | number
+  // A search row stays one row the reader swipes (owner, 1 Jan): See all would turn it into a grid, so it has no See all.
+  expandable?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [all, setAll] = useState(false)
@@ -84,11 +86,11 @@ export function DiscoverRowView({ rowKey, title, subtitle, books, mobile, onOpen
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "baseline", flexShrink: 0 }}>
           {actions}
-          <button type="button" style={link} onClick={() => setAll(v => !v)}>{all ? "Show less" : "See all"}</button>
+          {expandable && <button type="button" style={link} onClick={() => setAll(v => !v)}>{all ? "Show less" : "See all"}</button>}
         </div>
       </div>
       <div style={{ position: "relative" }}>
-        <div ref={ref} style={all
+        <div ref={ref} style={all && expandable
           ? { display: "flex", flexWrap: "wrap", gap: 12 }
           : { display: "flex", gap: 12, overflowX: "auto", scrollSnapType: "x proximity", paddingBottom: 6, scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
           {books.map(b => <DiscoverCard key={b.id + b.title} book={b} width={width} onOpen={() => onOpen(b)} onDismiss={() => onDismiss(b)} />)}

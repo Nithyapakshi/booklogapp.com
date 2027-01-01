@@ -74,11 +74,11 @@ export function InstallBanner() {
     }
   }, [])
 
-  // "md:hidden" keeps the bar off wide screens, so a wide screen is not counted either.
+  // Counted once per session, on a phone or a desktop, whenever the bar is actually on screen.
   const shown = !hidden && !!(ios || prompt)
   const platform = ios ? `ios_${ios}` : "android"
   useEffect(() => {
-    if (!shown || !window.matchMedia("(max-width: 767px)").matches) return
+    if (!shown) return
     try {
       if (sessionStorage.getItem(SHOWN_KEY)) return
       sessionStorage.setItem(SHOWN_KEY, "1")
@@ -108,10 +108,10 @@ export function InstallBanner() {
 
   if (hidden) return null
 
-  // iPhone: the bar points at Share and has nothing to press.
+  // iPhone: the bar points at Share and has nothing to press. That advice only makes sense on a phone, so it stays there.
   if (ios) {
     return (
-      <Bar onDismiss={dismiss}>
+      <Bar onDismiss={dismiss} phoneOnly>
         <strong style={{ fontWeight: 600 }}>Add BookLog to your Home Screen:</strong>{" "}
         {hintLine(ios)}
       </Bar>
@@ -148,11 +148,12 @@ function ShareGlyph() {
   )
 }
 
-function Bar({ children, action, onDismiss }: { children: ReactNode; action?: ReactNode; onDismiss: () => void }) {
+function Bar({ children, action, onDismiss, phoneOnly }: { children: ReactNode; action?: ReactNode; onDismiss: () => void; phoneOnly?: boolean }) {
+  // Placement is all classes, never an inline style: an inline display or bottom would win over the breakpoints. On a
+  // phone the bar sits above the tab bar; on a desktop it sits on the bottom edge, where there is no tab bar.
   return (
-    // "flex" is a class here, not a style: an inline display would win over md:hidden and show the bar on desktop.
-    <div className="flex md:hidden" data-testid="install-banner"
-      style={{ position: "fixed", left: 0, right: 0, bottom: 60, zIndex: 40, alignItems: "center", gap: 10, background: "var(--bl-fff)", borderTop: "0.5px solid var(--bl-e0d5c4)", padding: "10px 12px" }}>
+    <div className={`${phoneOnly ? "md:hidden " : ""}flex fixed left-0 right-0 z-40 bottom-[60px] md:bottom-0`} data-testid="install-banner"
+      style={{ alignItems: "center", gap: 10, background: "var(--bl-fff)", borderTop: "0.5px solid var(--bl-e0d5c4)", padding: "10px 12px" }}>
       <img src="/icons/icon-192.png" alt="" width={28} height={28} style={{ borderRadius: 6, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: "var(--bl-1a1208)", lineHeight: 1.25, fontFamily: "'DM Sans', sans-serif" }}>
         {children}
