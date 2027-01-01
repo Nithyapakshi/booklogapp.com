@@ -35,7 +35,8 @@ test('the x hides it for that session only', () => {
 })
 
 test('it sits above the phone tab bar and only on phones', () => {
-  assert.match(banner, /className="md:hidden"/, 'phones only, where installing happens')
+  assert.match(banner, /className="flex md:hidden" data-testid="install-banner"/, 'phones only, where installing happens')
+  assert.doesNotMatch(banner.slice(banner.indexOf('data-testid="install-banner"')).split('>')[0], /display:/, 'an inline display would show it on desktop')
   assert.match(banner, /bottom: 60/, 'just above the tab bar, which is 60px tall')
   assert.match(banner, /src="\/icons\/icon-192\.png"/, 'the app icon he saw in the mockup')
   assert.match(sidebar, /import \{ InstallBanner \} from "@\/components\/install-banner"/, 'mounted in the app shell')

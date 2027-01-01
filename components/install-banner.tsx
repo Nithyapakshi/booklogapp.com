@@ -150,8 +150,9 @@ function ShareGlyph() {
 
 function Bar({ children, action, onDismiss }: { children: ReactNode; action?: ReactNode; onDismiss: () => void }) {
   return (
-    <div className="md:hidden" data-testid="install-banner"
-      style={{ position: "fixed", left: 0, right: 0, bottom: 60, zIndex: 40, display: "flex", alignItems: "center", gap: 10, background: "var(--bl-fff)", borderTop: "0.5px solid var(--bl-e0d5c4)", padding: "10px 12px" }}>
+    // "flex" is a class here, not a style: an inline display would win over md:hidden and show the bar on desktop.
+    <div className="flex md:hidden" data-testid="install-banner"
+      style={{ position: "fixed", left: 0, right: 0, bottom: 60, zIndex: 40, alignItems: "center", gap: 10, background: "var(--bl-fff)", borderTop: "0.5px solid var(--bl-e0d5c4)", padding: "10px 12px" }}>
       <img src="/icons/icon-192.png" alt="" width={28} height={28} style={{ borderRadius: 6, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: "var(--bl-1a1208)", lineHeight: 1.25, fontFamily: "'DM Sans', sans-serif" }}>
         {children}
