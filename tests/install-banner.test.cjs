@@ -8,6 +8,8 @@ const sidebar = fs.readFileSync('components/sidebar.tsx', 'utf8')
 
 test('the Android bar carries the approved words, one line and one button', () => {
   assert.match(banner, /Get BookLog on your home screen/, 'the line he approved')
+  assert.match(banner, /phone \? "Get BookLog on your home screen" : "Get BookLog on your computer"/, 'a computer has no home screen')
+  assert.match(banner, /phone \? "android" : "desktop"/, 'and is counted as a desktop')
   assert.match(banner, />\s*Install\s*</, 'one Install button')
   assert.equal((banner.match(/<button/g) || []).length, 2, 'the Install button and the x, nothing else')
   assert.match(banner, /aria-label="Dismiss install prompt"/, 'the x is labelled')
@@ -34,10 +36,10 @@ test('the x hides it for that session only', () => {
   assert.doesNotMatch(banner, /localStorage/, 'not remembered forever: it is a per-session dismissal')
 })
 
-test('it sits above the phone tab bar and only on phones', () => {
-  assert.match(banner, /className="flex md:hidden" data-testid="install-banner"/, 'phones only, where installing happens')
-  assert.doesNotMatch(banner.slice(banner.indexOf('data-testid="install-banner"')).split('>')[0], /display:/, 'an inline display would show it on desktop')
-  assert.match(banner, /bottom: 60/, 'just above the tab bar, which is 60px tall')
+test('it sits above the tab bar on a phone and in the corner on a desktop', () => {
+  assert.match(banner, /bottom-\[60px\][^`]*md:left-auto md:right-6 md:bottom-6/, 'above the tab bar on a phone; on a desktop a corner card that never covers the sidebar')
+  const tag = banner.slice(banner.indexOf('data-testid="install-banner"')).split('>')[0]
+  assert.doesNotMatch(tag, /display:|position:|bottom:|zIndex/, 'placement is classes only: an inline style would win over the breakpoints')
   assert.match(banner, /src="\/icons\/icon-192\.png"/, 'the app icon he saw in the mockup')
   assert.match(sidebar, /import \{ InstallBanner \} from "@\/components\/install-banner"/, 'mounted in the app shell')
   assert.match(sidebar, /<\/nav>\s*\n\s*\{?\/\* The install bar sits above the phone tab bar[\s\S]{0,120}<InstallBanner \/>/, 'rendered after the tab bar')
@@ -64,7 +66,7 @@ test('the iPhone bar has nothing to press', () => {
   assert.ok(start > 0 && end > start, 'the iPhone branch is there')
   const iosBranch = banner.slice(start, end)
   assert.doesNotMatch(iosBranch, /InstallButton/, 'no Install button on iPhone: iOS offers nothing to open')
-  assert.match(iosBranch, /<Bar onDismiss=\{dismiss\}>/, 'the same bar, icon and x')
+  assert.match(iosBranch, /<Bar onDismiss=\{dismiss\} phoneOnly>/, 'the same bar, icon and x')
   assert.match(iosBranch, /\{hintLine\(ios\)\}/, 'and the detected browser\'s line')
 })
 
@@ -88,4 +90,12 @@ test('an offer that comes before the library has loaded is kept for the bar', ()
 })
 test('every step is recorded', () => {
   for (const e of ['install.shown', 'install.clicked', 'install.answered', 'install.dismissed']) assert.ok(banner.includes(`track("${e}"`), e)
+})
+
+test('the install bar shows on a desktop too, and the iPhone hint stays on phones', () => {
+  assert.ok(banner.includes('${phoneOnly ? "md:hidden " : ""}flex fixed'), 'only the phone-only bar is hidden on a wide screen')
+  const install = banner.slice(banner.indexOf('if (!prompt) return null'))
+  assert.match(install, /<Bar onDismiss=\{dismiss\} action=\{<InstallButton/, 'the install bar is not phone-only: desktop Chrome and Edge offer the same prompt')
+  assert.doesNotMatch(install.slice(0, install.indexOf('function hintLine')), /phoneOnly/, 'and it is never hidden by width')
+  assert.match(banner, /<Bar onDismiss=\{dismiss\} phoneOnly>/, 'the iPhone Share hint only makes sense on a phone')
 })

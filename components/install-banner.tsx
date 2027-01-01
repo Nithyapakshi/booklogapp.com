@@ -44,6 +44,7 @@ export function InstallBanner() {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null)
   const [ios, setIos] = useState<IosBrowser | null>(null)
   const [hidden, setHidden] = useState(true)
+  const [phone, setPhone] = useState(true)
 
   useEffect(() => {
     const installed = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true
@@ -58,6 +59,7 @@ export function InstallBanner() {
 
     // The offer is kept by the script in the page head (lib/install-prompt.ts), because it usually comes before this bar
     // exists. Pick it up now if it is already there, or when it comes.
+    setPhone(/Android|Mobi/i.test(navigator.userAgent || ""))
     const onPrompt = () => {
       const offer = (window as InstallWindow).__booklogInstall
       if (!offer) return
@@ -74,17 +76,18 @@ export function InstallBanner() {
     }
   }, [])
 
-  // "md:hidden" keeps the bar off wide screens, so a wide screen is not counted either.
+  // Counted once per session, on a phone or a desktop, whenever the bar is actually on screen.
   const shown = !hidden && !!(ios || prompt)
-  const platform = ios ? `ios_${ios}` : "android"
+  const platform = ios ? `ios_${ios}` : phone ? "android" : "desktop"
   useEffect(() => {
-    if (!shown || !window.matchMedia("(max-width: 767px)").matches) return
+    // The iPhone line is hidden on a wide screen (an iPad), so it is not counted there.
+    if (!shown || (ios && !window.matchMedia("(max-width: 767px)").matches)) return
     try {
       if (sessionStorage.getItem(SHOWN_KEY)) return
       sessionStorage.setItem(SHOWN_KEY, "1")
     } catch { return }
     track("install.shown", { platform })
-  }, [shown, platform])
+  }, [shown, ios, platform])
 
   const dismiss = () => {
     track("install.dismissed", { platform })
@@ -108,10 +111,10 @@ export function InstallBanner() {
 
   if (hidden) return null
 
-  // iPhone: the bar points at Share and has nothing to press.
+  // iPhone: the bar points at Share and has nothing to press. That advice only makes sense on a phone, so it stays there.
   if (ios) {
     return (
-      <Bar onDismiss={dismiss}>
+      <Bar onDismiss={dismiss} phoneOnly>
         <strong style={{ fontWeight: 600 }}>Add BookLog to your Home Screen:</strong>{" "}
         {hintLine(ios)}
       </Bar>
@@ -122,7 +125,7 @@ export function InstallBanner() {
 
   return (
     <Bar onDismiss={dismiss} action={<InstallButton onClick={install} />}>
-      Get BookLog on your home screen
+      {phone ? "Get BookLog on your home screen" : "Get BookLog on your computer"}
     </Bar>
   )
 }
@@ -148,11 +151,13 @@ function ShareGlyph() {
   )
 }
 
-function Bar({ children, action, onDismiss }: { children: ReactNode; action?: ReactNode; onDismiss: () => void }) {
+function Bar({ children, action, onDismiss, phoneOnly }: { children: ReactNode; action?: ReactNode; onDismiss: () => void; phoneOnly?: boolean }) {
+  // Placement is all classes, never an inline style: an inline display or bottom would win over the breakpoints. On a
+  // phone the bar sits above the tab bar; on a desktop it is a small card in the
+  // bottom right corner, clear of the sidebar and its account controls.
   return (
-    // "flex" is a class here, not a style: an inline display would win over md:hidden and show the bar on desktop.
-    <div className="flex md:hidden" data-testid="install-banner"
-      style={{ position: "fixed", left: 0, right: 0, bottom: 60, zIndex: 40, alignItems: "center", gap: 10, background: "var(--bl-fff)", borderTop: "0.5px solid var(--bl-e0d5c4)", padding: "10px 12px" }}>
+    <div className={`${phoneOnly ? "md:hidden " : ""}flex fixed left-0 right-0 z-40 bottom-[60px] border-t md:left-auto md:right-6 md:bottom-6 md:w-[380px] md:rounded-xl md:border md:shadow-lg`} data-testid="install-banner"
+      style={{ alignItems: "center", gap: 10, background: "var(--bl-fff)", borderColor: "var(--bl-e0d5c4)", padding: "10px 12px" }}>
       <img src="/icons/icon-192.png" alt="" width={28} height={28} style={{ borderRadius: 6, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: "var(--bl-1a1208)", lineHeight: 1.25, fontFamily: "'DM Sans', sans-serif" }}>
         {children}
