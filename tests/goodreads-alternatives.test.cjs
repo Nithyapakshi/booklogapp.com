@@ -24,3 +24,8 @@ test('the page is static, canonical and wired like the other public pages', () =
   assert.ok(page.includes('canonical: `${PUBLIC_ORIGIN}/best-goodreads-alternatives`'))
   for (const f of ['lib/public-discovery.ts', 'app/robots.ts', 'lib/public-share-path.ts', 'lib/analytics-redact.ts', 'lib/comparison-pages.ts', 'public/llms.txt']) assert.ok(read(f).includes('best-goodreads-alternatives'), f)
 })
+test("the Goodreads page says who owns BookLog, without claiming it never links to Amazon", () => {
+  const page = require("node:fs").readFileSync("app/goodreads-alternative/page.tsx", "utf8")
+  assert.match(page, /Independent, and not owned by Amazon: no ads, and no retailer deciding what you see\./)
+  assert.doesNotMatch(page, /amazon-free|no amazon/i)
+})

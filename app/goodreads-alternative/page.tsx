@@ -68,7 +68,7 @@ export default function GoodreadsAlternativePage() {
           <div className={styles.heroText}>
             <p className={home.eyebrow}>FOR GOODREADS READERS</p>
             <h1 id="ga-title" className={styles.title}>Bring your Goodreads library with you.</h1>
-            <p className={styles.lead}>BookLog is a Goodreads alternative for readers who want a simpler reading log. It is currently free. Upload your Goodreads CSV export, check the summary, and your books land on your shelves. You can download your library as a CSV too.</p>
+            <p className={styles.lead}>BookLog is a Goodreads alternative for readers who want a simpler reading log. It is currently free. Upload your Goodreads CSV export, check the summary, and your books land on your shelves. You can download your library as a CSV too. Independent, and not owned by Amazon: no ads, and no retailer deciding what you see.</p>
             <div className={styles.actions}>
               <Link href="/signup" className={home.cta}>Import from Goodreads</Link>
               <Link href="/login" className={styles.quiet}>Already on BookLog? Log in</Link>
