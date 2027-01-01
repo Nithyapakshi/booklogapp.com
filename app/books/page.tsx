@@ -1256,7 +1256,7 @@ function BooksLibraryContent() {
 
           {/* STATS (read-only) */}
           {sidebarTab === "stats" && (
-            <StatsTab onOpenCompleted={() => { setSidebarTab("my-books"); setActiveTab("Completed") }} goalCard={done => <GoalCard goal={readingGoal} done={done} />} />
+            <StatsTab onOpenCompleted={() => { setSidebarTab("my-books"); setActiveTab("Completed") }} goalCard={done => user && <GoalCard goal={readingGoal} done={done} userId={user.id} />} />
           )}
 
         </div>
