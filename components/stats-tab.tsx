@@ -44,7 +44,7 @@ function Bars({ bars, label }: { bars: { label: string; count: number; showLabel
   )
 }
 
-export function StatsTab({ onOpenCompleted }: { onOpenCompleted: () => void }) {
+export function StatsTab({ onOpenCompleted, goalCard }: { onOpenCompleted: () => void; goalCard?: (finishedThisYear: number) => React.ReactNode }) {
   const { books, loading } = useBooks()
   const s = React.useMemo(() => readingStats(books), [books])
   const [gaps, setGaps] = React.useState<GapFilter | null>(null)
@@ -64,6 +64,7 @@ export function StatsTab({ onOpenCompleted }: { onOpenCompleted: () => void }) {
   if (!s.full) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "720px" }}>
+        {goalCard?.(s.finishedThisYear)}
         <p style={{ ...sans, ...muted, fontSize: "15px", margin: 0 }}>From the books you’ve finished.</p>
         <div className={`grid grid-cols-2 ${s.starterRating !== null ? "lg:grid-cols-3" : ""} gap-3`}>
           <Tile label="Finished this year" value={String(s.finishedThisYear)} sub={String(new Date().getFullYear())} />
@@ -105,6 +106,7 @@ export function StatsTab({ onOpenCompleted }: { onOpenCompleted: () => void }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "960px" }}>
+      {goalCard?.(s.finishedThisYear)}
       <p style={{ ...sans, ...muted, fontSize: "15px", margin: 0 }}>From the {s.finished} books you’ve finished.</p>
 
       <div className={`grid grid-cols-2 ${tileColumns} gap-3`}>
