@@ -119,7 +119,7 @@ test("the year marker and the day count track the year, whatever the year", () =
 test("the goal line is a ring that fills per book, with the year drawn outside it", () => {
   const ring = comp.slice(comp.indexOf("const ringLine"), comp.indexOf("function GoalCard"))
   assert.match(ring, /strokeDasharray=\{`\$\{\(goalPercent\(done, goal\.target\) \/ 100\) \* RING_C\} \$\{RING_C\}`\}/, "the ring fills by finished books, so any goal size works")
-  assert.match(ring, /yearPct !== null && <circle[^>]*strokeWidth="1"/, "a thin outer arc is the year")
+  assert.match(ring, /yearPct !== null && <circle[^>]*strokeWidth="1\.5"/, "a thin outer arc is the year")
   assert.match(ring, /<span style=\{ringNum\}>\{done\}<\/span>/, "the count sits inside the ring")
   assert.match(ring, /of \{goalBooks\(goal\.target\)\} in \{goal\.year\}/, "and the goal beside it, never hardcoded")
   assert.match(ring, /Day \{dayOfYear\} of \{goalDaysInYear\(goal\.year\)\}/, "with the day of the year")

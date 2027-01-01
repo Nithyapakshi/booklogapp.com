@@ -94,13 +94,13 @@ const line: React.CSSProperties = { ...sans, display: "flex", alignItems: "cente
 const ringLine: React.CSSProperties = { ...line, gap: "12px", paddingLeft: "12px", paddingRight: "4px", paddingTop: "9px", paddingBottom: "9px" }
 const ringTap: React.CSSProperties = { ...sans, flex: 1, minWidth: 0, minHeight: "44px", display: "flex", alignItems: "center", gap: "12px", background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer" }
 const ringBox: React.CSSProperties = { position: "relative", width: "44px", height: "44px", flexShrink: 0 }
-const ringNum: React.CSSProperties = { position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: "16px", fontWeight: 600, color: "var(--bl-2d2416)" }
+const ringNum: React.CSSProperties = { position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: "14px", fontWeight: 600, color: "var(--bl-2d2416)" }
 const ringText: React.CSSProperties = { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "3px" }
 const ringTitle: React.CSSProperties = { fontSize: "14px", fontWeight: 600, color: "var(--bl-2d2416)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }
 const ringOf: React.CSSProperties = { fontWeight: 500, color: "var(--bl-8a7560)" }
 const ringPace: React.CSSProperties = { fontSize: "12px", color: "var(--bl-6b5c42)" }
 const ringStats: React.CSSProperties = { color: "var(--bl-8a5a1e)", textDecoration: "underline", textUnderlineOffset: "2px" }
-const RING_R = 19, RING_YEAR_R = 22
+const RING_R = 17, RING_YEAR_R = 21.25 // the year arc sits clear of the ring and inside the 44px box
 const RING_C = 2 * Math.PI * RING_R, RING_YEAR_C = 2 * Math.PI * RING_YEAR_R
 
 export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoal; done: number; userId: string; onOpenStats: () => void }) {
@@ -168,9 +168,9 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
             <span style={ringBox} aria-hidden="true">
               <svg width="44" height="44" viewBox="0 0 44 44" style={{ display: "block" }}>
                 <circle cx="22" cy="22" r={RING_R} fill="none" stroke="var(--bl-e0d5c4)" strokeWidth="5" />
-                <circle cx="22" cy="22" r={RING_R} fill="none" stroke="var(--bl-c17f3e)" strokeWidth="5" strokeLinecap="round"
-                  strokeDasharray={`${(goalPercent(done, goal.target) / 100) * RING_C} ${RING_C}`} transform="rotate(-90 22 22)" />
-                {yearPct !== null && <circle cx="22" cy="22" r={RING_YEAR_R} fill="none" stroke="var(--bl-6b5c42)" strokeWidth="1" opacity="0.55"
+                {done > 0 && <circle cx="22" cy="22" r={RING_R} fill="none" stroke="var(--bl-c17f3e)" strokeWidth="5" strokeLinecap="round"
+                  strokeDasharray={`${(goalPercent(done, goal.target) / 100) * RING_C} ${RING_C}`} transform="rotate(-90 22 22)" />}
+                {yearPct !== null && <circle cx="22" cy="22" r={RING_YEAR_R} fill="none" stroke="var(--bl-6b5c42)" strokeWidth="1.5" opacity="0.7"
                   strokeDasharray={`${(yearPct / 100) * RING_YEAR_C} ${RING_YEAR_C}`} transform="rotate(-90 22 22)" />}
               </svg>
               <span style={ringNum}>{done}</span>
