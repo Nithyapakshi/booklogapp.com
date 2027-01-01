@@ -596,7 +596,7 @@ function DiscoverTab() {
 
       {!isLoading && catalogueBooks.length > 0 && (
         <DiscoverRowView
-          rowKey="catalogue" title="In the catalogue" subtitle="Real books that match your words"
+          rowKey="catalogue" title="Books matching your search" subtitle="By title or author"
           books={catalogueBooks} mobile={!desktop}
           onOpen={(b) => { const c = (catalogue || []).find((x: BookSearchResult) => x.id === b.id && x.title === b.title); if (c) openCandidate(c) }}
           onDismiss={(b) => {

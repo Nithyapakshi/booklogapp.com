@@ -139,7 +139,7 @@ test('the Discover page shows the section under the picks and keeps it with the 
   assert.match(page, /catalogueRun\.current\+\+\n    setRecommendations\(null\)/, 'Clear also drops an answer still in flight')
   assert.match(page, /getCatalogueMatches\(asked\)[\s\S]{0,200}\.catch\(\(\) => \{\}\)/, 'a catalogue failure can never fail the search')
   // Release bar: quiet unless it has something real, short copy, its own labelled row, nothing repeated.
-  assert.match(page, /rowKey="catalogue" title="In the catalogue" subtitle="Real books that match your words"/, 'its own labelled row with one short line of copy')
+  assert.match(page, /rowKey="catalogue" title="Books matching your search" subtitle="By title or author"/, 'its own labelled row with one short line of copy')
   assert.match(page, /\{!isLoading && catalogueBooks\.length > 0 && \(/, 'hidden while searching and when empty')
   assert.match(page, /const aiKeysShown = new Set\(\(recommendations \|\| \[\]\)\.map/, 'a pick is never repeated under it')
   assert.match(page, /badge: findInLibrary\(c\.id, c\.title, c\.author\) \? "In library"/, 'a book already on a shelf says so')
