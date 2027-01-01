@@ -1,3 +1,4 @@
 .footLinks{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;column-gap:2px;max-width:640px}
 .footLinks a{min-height:44px;display:inline-flex;align-items:center;padding:0 4px;color:inherit}
-@media(max-width:700px){.footLinks{max-width:240px}}
+/* Phones: the links get their own two left-aligned columns, with the copyright line above. */
+@media(max-width:700px){.footLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;width:100%;max-width:none;font-size:12px}.footLinks a{padding:0}footer:has(> .footLinks){flex-direction:column;gap:4px}}

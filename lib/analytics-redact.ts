@@ -13,7 +13,7 @@ const MASKS: [RegExp, string][] = [
 // Top-level folders in app/. A two-segment path that starts with anything else is a
 // single-book share link (/[bookSlug]/[shareCode]) and is masked.
 const KNOWN_TOP = new Set([
-  "actions", "api", "auth", "best-book-tracker-app", "book", "bookmory-alternative", "books", "demo", "feedback",
+  "actions", "api", "auth", "best-book-tracker-app", "best-goodreads-alternatives", "book", "bookmory-alternative", "books", "demo", "feedback",
   "forgot-password", "goodreads-alternative", "home", "learn-more", "login", "privacy", "profile",
   "reset-password", "s", "settings", "share-book-recommendations", "signup", "storygraph-alternative", "u", "unsubscribe",
 ])

@@ -229,6 +229,7 @@ export const COMPARISON_PAGES: Record<ComparisonPage["path"], ComparisonPage> = 
 // Footer links between the public landing pages, so each one is reachable from the others.
 export const LANDING_LINKS = [
   { href: "/goodreads-alternative", label: "Goodreads alternative" },
+  { href: "/best-goodreads-alternatives", label: "Alternatives compared" },
   { href: "/storygraph-alternative", label: "StoryGraph alternative" },
   { href: "/bookmory-alternative", label: "Bookmory alternative" },
   { href: "/best-book-tracker-app", label: "Book tracker app" },
