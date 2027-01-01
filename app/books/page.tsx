@@ -24,6 +24,8 @@ import { Sidebar } from "@/components/sidebar"
 import { LayoutGrid, List } from "lucide-react"
 import { BookDetailsDialog } from "@/components/book-details-dialog"
 import { getAIBookRecommendations } from "@/app/actions/ai-recommendations"
+import { getCatalogueMatches } from "@/app/actions/catalogue-matches"
+import { addCatalogueRow } from "@/lib/discover-session"
 import type { BookSearchResult } from "@/types"
 import { Textarea } from "@/components/ui/textarea"
 import { useBooks as useBooksContext, type BookStatus } from "@/lib/book-context"
@@ -234,6 +236,11 @@ function DiscoverTab() {
   const [prompt, setPrompt] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(false)
   const [recommendations, setRecommendations] = React.useState<BookSearchResult[] | null>(null)
+  // Real catalogue matches for the same words, kept apart from the picks so the reader can tell what the model
+  // chose from what the catalogues actually hold (owner, 1 Jan 2027).
+  const [catalogue, setCatalogue] = React.useState<BookSearchResult[] | null>(null)
+  // Which search the catalogue row belongs to, so an answer that arrives late for an older search is dropped.
+  const catalogueRun = React.useRef(0)
   const [selectedBook, setSelectedBook] = React.useState<BookSearchResult | null>(null)
   const [selectedBookInLibrary, setSelectedBookInLibrary] = React.useState(false)
   const [dialogOpen, setDialogOpen] = React.useState(false)
@@ -266,14 +273,28 @@ function DiscoverTab() {
       const saved = JSON.parse(raw)
       if (typeof saved?.prompt === "string") setPrompt(saved.prompt)
       if (Array.isArray(saved?.recommendations) && saved.recommendations.length) setRecommendations(saved.recommendations)
+      if (Array.isArray(saved?.catalogue) && saved.catalogue.length) setCatalogue(saved.catalogue)
     } catch {}
   }, [discoverKey])
 
-  const saveDiscover = (nextPrompt: string, nextRecs: BookSearchResult[] | null) => {
+  const saveDiscover = (nextPrompt: string, nextRecs: BookSearchResult[] | null, nextCatalogue: BookSearchResult[] | null = catalogue) => {
     if (!discoverKey) return
     try {
-      if (!nextRecs || nextRecs.length === 0) localStorage.removeItem(discoverKey)
-      else localStorage.setItem(discoverKey, JSON.stringify({ prompt: nextPrompt, recommendations: nextRecs.slice(0, 60), savedAt: Date.now() }))
+      const recs = nextRecs && nextRecs.length ? nextRecs.slice(0, 60) : null
+      const cat = nextCatalogue && nextCatalogue.length ? nextCatalogue.slice(0, 20) : null
+      if (!recs && !cat) localStorage.removeItem(discoverKey)
+      else localStorage.setItem(discoverKey, JSON.stringify({ prompt: nextPrompt, recommendations: recs, catalogue: cat, savedAt: Date.now() }))
+    } catch {}
+  }
+
+  // The catalogue answer can land after the reader has already changed the picks, so it is written by adding its row to
+  // what is stored rather than by writing back the list it started with.
+  const saveCatalogueRow = (found: BookSearchResult[]) => {
+    if (!discoverKey) return
+    try {
+      const next = addCatalogueRow(localStorage.getItem(discoverKey), found, prompt)
+      if (!next) localStorage.removeItem(discoverKey)
+      else localStorage.setItem(discoverKey, JSON.stringify(next))
     } catch {}
   }
 
@@ -421,13 +442,28 @@ function DiscoverTab() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!prompt.trim()) return
+    const asked = prompt
+    const run = ++catalogueRun.current
     setIsLoading(true)
     setError(null)
+    // The previous search's catalogue row belongs to the previous words: it goes as soon as a new search starts.
+    setCatalogue(null)
     track("discover.ask_ai")
     try {
-      const results = await getAIBookRecommendations(await aiToken(), prompt, [], ASK_AI_COUNT)
+      // The picks are the answer the reader is waiting for, so nothing else is allowed in front of them: the AI
+      // request goes first, and the catalogue is asked only once the picks are on screen, so a slow catalogue can
+      // never hold the loading state or the picks back. It fills in its row when it arrives, and an answer for an
+      // older search is dropped.
+      const results = await getAIBookRecommendations(await aiToken(), asked, [], ASK_AI_COUNT)
       setRecommendations(results)
-      saveDiscover(prompt, results)
+      saveDiscover(asked, results, null)
+      getCatalogueMatches(asked)
+        .then(found => {
+          if (run !== catalogueRun.current) return
+          setCatalogue(found)
+          saveCatalogueRow(found)
+        })
+        .catch(() => {})
     } catch (err) {
       setError(await demoFailureMessage(isDemo, "Sorry, we couldn't generate recommendations. Please try again."))
     } finally {
@@ -447,7 +483,7 @@ function DiscoverTab() {
       const fresh = more.filter((r: BookSearchResult) => !have.has(`${r.title}|${r.author}`.toLowerCase()))
       const merged = [...recommendations, ...fresh]
       setRecommendations(merged)
-      saveDiscover(prompt, merged)
+      saveDiscover(prompt, merged, catalogue)
     } catch (err) {
       setError(await demoFailureMessage(isDemo, "Sorry, we couldn't load more recommendations. Please try again."))
     } finally {
@@ -456,8 +492,10 @@ function DiscoverTab() {
   }
 
   const handleClearHistory = () => {
+    catalogueRun.current++
     setRecommendations(null)
-    saveDiscover(prompt, null)
+    setCatalogue(null)
+    saveDiscover(prompt, null, null)
   }
 
   const submitBtn = (label: string) => (
@@ -479,7 +517,11 @@ function DiscoverTab() {
 
   const linkBtn: React.CSSProperties = { fontSize: 11, color: "var(--bl-8a7560)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline", fontFamily: "'DM Sans', sans-serif" }
   const aiBooks = (recommendations || []).map(r => ({ id: r.id, title: r.title, author: r.author, cover: r.cover, badge: findInLibrary(r.id, r.title, r.author) ? "In library" : undefined }))
-  const hasAnything = !!recommendations || shownRows.length > 0 || !!topPick || surveyRows.length > 0
+  // A book the picks already show is not repeated under the catalogue section.
+  const aiKeysShown = new Set((recommendations || []).map(r => bookKey(r.title, r.author)))
+  const catalogueBooks = (catalogue || []).filter((c: BookSearchResult) => !aiKeysShown.has(bookKey(c.title, c.author)))
+    .map((c: BookSearchResult) => ({ id: c.id, title: c.title, author: c.author, cover: c.cover, badge: findInLibrary(c.id, c.title, c.author) ? "In library" : undefined }))
+  const hasAnything = !!recommendations || shownRows.length > 0 || !!topPick || surveyRows.length > 0 || catalogueBooks.length > 0
   const rowStatus = refreshStatus(rowsLoading, rowsTimedOut, rowsFailed)
 
   return (
@@ -529,7 +571,7 @@ function DiscoverTab() {
         </div>
       )}
 
-      {!isLoading && !error && recommendations && recommendations.length === 0 && (
+      {!isLoading && !error && recommendations && recommendations.length === 0 && catalogueBooks.length === 0 && (
         <div role="status" style={{ background: "var(--bl-f5f0e8)", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "10px", padding: "1.25rem", marginTop: 14 }}>
           <p style={{ fontSize: "13px", color: "var(--bl-8a7560)" }}>No matches found for this request. Try a different description of what you want to read.</p>
         </div>
@@ -543,12 +585,25 @@ function DiscoverTab() {
           onDismiss={(b) => {
             dismissBook(b.title, b.author)
             const next = recommendations.filter(x => !(x.id === b.id && x.title === b.title))
-            setRecommendations(next.length ? next : null); saveDiscover(prompt, next.length ? next : null)
+            setRecommendations(next.length ? next : null); saveDiscover(prompt, next.length ? next : null, catalogue)
           }}
           actions={<>
             <button type="button" style={linkBtn} onClick={handleShowMore} disabled={isLoadingMore}>{isLoadingMore ? "Finding more..." : "Show me more"}</button>
             <button type="button" style={linkBtn} onClick={handleClearHistory}>Clear</button>
           </>}
+        />
+      )}
+
+      {!isLoading && catalogueBooks.length > 0 && (
+        <DiscoverRowView
+          rowKey="catalogue" title="Books matching your search" subtitle="By title or author"
+          books={catalogueBooks} mobile={!desktop}
+          onOpen={(b) => { const c = (catalogue || []).find((x: BookSearchResult) => x.id === b.id && x.title === b.title); if (c) openCandidate(c) }}
+          onDismiss={(b) => {
+            dismissBook(b.title, b.author)
+            const next = (catalogue || []).filter((x: BookSearchResult) => !(x.id === b.id && x.title === b.title))
+            setCatalogue(next.length ? next : null); saveDiscover(prompt, recommendations, next.length ? next : null)
+          }}
         />
       )}
 
