@@ -44,6 +44,11 @@ export function goalNote(done: number, target: number, year: number): string {
   return `You reached your goal, and read ${done - target} more.`
 }
 
+// The My Books line once a goal exists: "8 of 24 books in 2027". Shown all year.
+export function goalProgress(done: number, target: number, year: number): string {
+  return `${Math.max(0, done)} of ${books(target)} in ${year}`
+}
+
 // November and December: a goal for a year that is nearly over makes little sense, so the My Books line rests.
 // The Stats card stays available all year.
 export function goalLineInSeason(today: Date): boolean {

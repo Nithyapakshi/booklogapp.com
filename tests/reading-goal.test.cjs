@@ -72,3 +72,54 @@ test("the migration is additive, private and recorded", () => {
   for (const e of ["goal.line_shown", "goal.line_closed", "goal.opened"]) assert.ok(comp.includes(`track("${e}"`), e)
   assert.match(page, /track\("goal\.stats_opened"\)/)
 })
+test("with a goal, the My Books line shows progress: one book, several, and past the goal", () => {
+  assert.equal(G.goalProgress(8, 24, 2027), "8 of 24 books in 2027")
+  assert.equal(G.goalProgress(1, 1, 2027), "1 of 1 book in 2027")
+  assert.equal(G.goalProgress(0, 12, 2027), "0 of 12 books in 2027")
+  assert.equal(G.goalProgress(27, 24, 2027), "27 of 24 books in 2027")
+})
+// Renders the real component with a minimal React: state by call order, effects run after each pass.
+function renderLine(props, store = {}, month = 0) {
+  const states = [], events = []
+  let i, fx
+  const react = { useState: v => { const k = i++; if (!(k in states)) states[k] = v; return [states[k], n => { states[k] = n }] }, useEffect: f => fx.push(f) }
+  const jsx = (type, p) => ({ type, props: p || {} })
+  const window = { localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v } } }
+  const RealDate = Date
+  const FakeDate = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(2027, month, 15) } }
+  const mods = { react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "f" }, "@/lib/usage": { track: (e, d) => events.push([e, d]) }, "@/lib/reading-goal": G, "@/components/stats-ui": {}, "@/components/ui/dialog": {} }
+  const m = { exports: {} }
+  new Function("module", "exports", "require", "window", "Date", ts.transpileModule(comp, { compilerOptions: { module: "commonjs", target: "es2020", jsx: ts.JsxEmit.ReactJSX } }).outputText)(m, m.exports, k => mods[k], window, FakeDate)
+  const pass = () => { i = 0; fx = []; const out = m.exports.GoalLine(props); fx.forEach(f => f()); return out }
+  const draw = () => { pass(); return pass() }
+  const find = (n, ok, acc = []) => { if (Array.isArray(n)) n.forEach(x => find(x, ok, acc)); else if (n && n.props) { if (ok(n)) acc.push(n); find(n.props.children, ok, acc) } return acc }
+  const text = n => n == null || typeof n === "boolean" ? "" : Array.isArray(n) ? n.map(text).join("") : typeof n === "object" ? text(n.props.children) : String(n)
+  return { draw, text, buttons: n => find(n, x => x.type === "button"), events, store }
+}
+const goal = (target, ready = true) => ({ year: 2027, target, ready })
+test("the line: progress opens Stats, never invites again, and shows in December too", () => {
+  for (const month of [0, 11]) {
+    let opened = 0
+    const r = renderLine({ goal: goal(24), done: 8, userId: "a", onOpenStats: () => opened++ }, {}, month)
+    const out = r.draw()
+    assert.match(r.text(out), /^8 of 24 books in 2027/)
+    assert.doesNotMatch(r.text(out), /Set a reading goal/)
+    r.buttons(out)[0].props.onClick(); assert.equal(opened, 1)
+    assert.deepEqual(r.events.map(e => e[0]), ["goal.progress_shown"])
+  }
+  assert.equal(renderLine({ goal: goal(null), done: 0, userId: "a" }, {}, 11).draw(), null, "the invitation still rests in December")
+  const invite = renderLine({ goal: goal(null), done: 0, userId: "a" })
+  assert.match(invite.text(invite.draw()), /Set a reading goal for 2027/)
+})
+test("a closed line stays closed in both states, and nothing shows until the goal is read", () => {
+  const r = renderLine({ goal: goal(24), done: 8, userId: "a", onOpenStats() {} })
+  r.buttons(r.draw())[1].props.onClick()
+  assert.equal(r.draw(), null)
+  assert.equal(renderLine({ goal: goal(24), done: 8, userId: "a" }, r.store).draw(), null, "after a reload")
+  assert.equal(renderLine({ goal: goal(null), done: 8, userId: "a" }, r.store).draw(), null, "and after removing the goal")
+  assert.equal(renderLine({ goal: goal(null, false), done: 8, userId: "a" }).draw(), null)
+})
+test("My Books and Stats count finished books the same way", () => {
+  assert.match(page, /readingStats\(books\)\.finishedThisYear/)
+  assert.match(page, /<GoalLine goal=\{readingGoal\} done=\{finishedThisYear\}/)
+})

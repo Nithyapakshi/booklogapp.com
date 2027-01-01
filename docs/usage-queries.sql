@@ -129,7 +129,7 @@ from usage_events_real s
 where s.event = 'account.source' and s.detail->>'source' = 'bookclub' and s.detail->>'medium' = 'demo'
 group by 1 order by 2 desc;
 
--- 14. Yearly reading goal: readers who saw the My Books line, closed it, opened the question, set, changed or removed a goal.
+-- 14. Yearly reading goal: readers who saw the My Books line (line_shown: invitation, progress_shown: progress), closed it, opened the question, set, changed or removed a goal.
 select event, count(distinct user_id) as readers, count(*) as times
 from usage_events_real where event like 'goal.%' group by 1 order by 2 desc;
 
