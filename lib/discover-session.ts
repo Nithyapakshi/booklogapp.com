@@ -9,6 +9,12 @@ export interface DiscoverSession {
   savedAt: number
 }
 
+// A saved search belongs to one visit. An hour without a change is a new visit, so Discover starts fresh.
+export const DISCOVER_VISIT_MS = 60 * 60 * 1000
+export function isCurrentVisit(savedAt: unknown, now: number): boolean {
+  return typeof savedAt === "number" && Number.isFinite(savedAt) && now - savedAt < DISCOVER_VISIT_MS
+}
+
 // The catalogue answer arrives after the picks, so the reader may already have changed them: removed a pick, asked for
 // more, or cleared the search. The answer must never write back the list it started with, so it only ever adds its own
 // row to whatever is stored. Whatever the reader did is newer than the answer and stays exactly as it is.

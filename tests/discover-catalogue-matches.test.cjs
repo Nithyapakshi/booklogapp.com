@@ -138,7 +138,7 @@ test('the Discover page shows one row: the catalogue matches, then the AI picks'
   assert.match(page, /setCatalogue\(null\)\n    setSearchRowSeq\(n => n \+ 1\)\n    track\("discover\.ask_ai"\)/, 'the old row goes, and the row starts over, as soon as a new search starts')
   assert.match(page, /catalogueRun\.current\+\+\n    setRecommendations\(null\)/, 'Clear also drops an answer still in flight')
   assert.match(page, /setCatalogue\(found\)[\s\S]{0,400}saveCatalogueRow\(found\)/, 'the answer is stored by adding its row, never by writing the picks back')
-  assert.match(page, /const next = addCatalogueRow\(localStorage\.getItem\(discoverKey\), found, prompt\)/, 'it merges into what the reader has already stored')
+  assert.match(page, /const next = addCatalogueRow\(sessionStorage\.getItem\(discoverKey\), found, prompt\)/, 'it merges into what the reader has already stored')
   // One row, one heading, and the AI heading is gone for good.
   assert.match(page, /rowKey="search" title="Books matching your search"/, 'one heading with no subtitle')
   assert.doesNotMatch(page, /From your AI request/, 'the old AI heading and its quoted line are gone')
@@ -149,7 +149,7 @@ test('the Discover page shows one row: the catalogue matches, then the AI picks'
   assert.match(page, /badge: findInLibrary\(b\.id, b\.title, b\.author\) \? "In library"/, 'a book already on a shelf says so')
   // The controls on the merged row all still do their job.
   assert.match(page, /onClick=\{handleShowMore\}/, 'Show me more still adds picks')
-  assert.match(page, /onClick=\{handleClearHistory\}/, 'Clear still clears the search')
+  assert.match(page, /onClick=\{\(\) => handleClearHistory\("link"\)\}/, 'Clear still clears the search')
   assert.match(page, /const pick = \(recommendations \|\| \[\]\)\.find/, 'a pick opens with its reason')
   assert.match(page, /if \(match\) openCandidate\(match\)/, 'a catalogue match opens as itself')
   assert.match(page, /setRecommendations\(recs\.length \? recs : null\); setCatalogue\(matches\.length \? matches : null\)/, 'the x removes the book from both lists')

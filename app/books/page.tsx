@@ -25,7 +25,7 @@ import { LayoutGrid, List } from "lucide-react"
 import { BookDetailsDialog } from "@/components/book-details-dialog"
 import { getAIBookRecommendations } from "@/app/actions/ai-recommendations"
 import { getCatalogueMatches } from "@/app/actions/catalogue-matches"
-import { addCatalogueRow } from "@/lib/discover-session"
+import { addCatalogueRow, isCurrentVisit } from "@/lib/discover-session"
 import { mergeSearchRow } from "@/lib/discover-search-row"
 import type { BookSearchResult } from "@/types"
 import { Textarea } from "@/components/ui/textarea"
@@ -264,7 +264,9 @@ function DiscoverTab() {
   const discoverKey = discoverUser?.id ? `booklog.discover:${discoverUser.id}` : ""
   const restoredRef = React.useRef("")
 
-  // Restore the last Discover session (prompt + every recommendation shown) when coming back to the page.
+  // Restore the last Discover search (words + every book shown) when coming back during the same visit: opening a book
+  // or switching tabs keeps it. A later visit starts fresh (owner, 1 Jan 2027). Kept per browser tab, and dropped after
+  // an hour because phones keep a tab open for days.
   React.useEffect(() => {
     if (!discoverKey || restoredRef.current === discoverKey) return
     restoredRef.current = discoverKey
@@ -274,9 +276,13 @@ function DiscoverTab() {
     try { carried = (new URLSearchParams(window.location.search).get("ask") || "").trim() } catch {}
     if (carried) { setPrompt(carried.slice(0, AI_MAX_QUERY_CHARS)); setRecommendations(null); return }
     try {
-      const raw = localStorage.getItem(discoverKey)
+      localStorage.removeItem(discoverKey) // searches saved before 1 Jan 2027 had no end date
+    } catch {}
+    try {
+      const raw = sessionStorage.getItem(discoverKey)
       if (!raw) return
       const saved = JSON.parse(raw)
+      if (!isCurrentVisit(saved?.savedAt, Date.now())) { sessionStorage.removeItem(discoverKey); return }
       if (typeof saved?.prompt === "string") setPrompt(saved.prompt)
       if (Array.isArray(saved?.recommendations) && saved.recommendations.length) setRecommendations(saved.recommendations)
       if (Array.isArray(saved?.catalogue) && saved.catalogue.length) setCatalogue(saved.catalogue)
@@ -288,8 +294,8 @@ function DiscoverTab() {
     try {
       const recs = nextRecs && nextRecs.length ? nextRecs.slice(0, 60) : null
       const cat = nextCatalogue && nextCatalogue.length ? nextCatalogue.slice(0, 20) : null
-      if (!recs && !cat) localStorage.removeItem(discoverKey)
-      else localStorage.setItem(discoverKey, JSON.stringify({ prompt: nextPrompt, recommendations: recs, catalogue: cat, savedAt: Date.now() }))
+      if (!recs && !cat) sessionStorage.removeItem(discoverKey)
+      else sessionStorage.setItem(discoverKey, JSON.stringify({ prompt: nextPrompt, recommendations: recs, catalogue: cat, savedAt: Date.now() }))
     } catch {}
   }
 
@@ -298,9 +304,9 @@ function DiscoverTab() {
   const saveCatalogueRow = (found: BookSearchResult[]) => {
     if (!discoverKey) return
     try {
-      const next = addCatalogueRow(localStorage.getItem(discoverKey), found, prompt)
-      if (!next) localStorage.removeItem(discoverKey)
-      else localStorage.setItem(discoverKey, JSON.stringify(next))
+      const next = addCatalogueRow(sessionStorage.getItem(discoverKey), found, prompt)
+      if (!next) sessionStorage.removeItem(discoverKey)
+      else sessionStorage.setItem(discoverKey, JSON.stringify(next))
     } catch {}
   }
 
@@ -462,6 +468,7 @@ function DiscoverTab() {
       // never hold the loading state or the picks back. It fills in its row when it arrives, and an answer for an
       // older search is dropped.
       const results = await getAIBookRecommendations(await aiToken(), asked, [], ASK_AI_COUNT)
+      if (run !== catalogueRun.current) return // cleared while it was running
       setRecommendations(results)
       saveDiscover(asked, results, null)
       getCatalogueMatches(asked)
@@ -475,37 +482,48 @@ function DiscoverTab() {
         })
         .catch(() => {})
     } catch (err) {
+      if (run !== catalogueRun.current) return
       setError(await demoFailureMessage(isDemo, "Sorry, we couldn't generate recommendations. Please try again."))
     } finally {
-      setIsLoading(false)
+      if (run === catalogueRun.current) setIsLoading(false)
     }
   }
 
   const handleShowMore = async () => {
     if (!prompt.trim() || !recommendations || isLoadingMore) return
+    const run = catalogueRun.current
     setIsLoadingMore(true)
     setError(null)
     try {
       const seen = recommendations.map(r => `${r.title} by ${r.author}`)
       track("discover.ask_ai_more")
       const more = await getAIBookRecommendations(await aiToken(), prompt, [...seen, ...dismissed.slice(-40).map(d => d.key.split("|")[0])], 8)
+      if (run !== catalogueRun.current) return // cleared while it was running
       const have = new Set(recommendations.map(r => `${r.title}|${r.author}`.toLowerCase()))
       const fresh = more.filter((r: BookSearchResult) => !have.has(`${r.title}|${r.author}`.toLowerCase()))
       const merged = [...recommendations, ...fresh]
       setRecommendations(merged)
       saveDiscover(prompt, merged, catalogue)
     } catch (err) {
+      if (run !== catalogueRun.current) return
       setError(await demoFailureMessage(isDemo, "Sorry, we couldn't load more recommendations. Please try again."))
     } finally {
-      setIsLoadingMore(false)
+      if (run === catalogueRun.current) setIsLoadingMore(false)
     }
   }
 
-  const handleClearHistory = () => {
+  // The x in the field and the Clear link do the same thing (owner, 1 Jan 2027): the words, the books and the saved
+  // search all go, and an answer still on its way is dropped.
+  const handleClearHistory = (from: "field" | "link") => {
+    if (recommendations || catalogue) track("discover.cleared", { from })
     catalogueRun.current++
     setRecommendations(null)
     setCatalogue(null)
-    saveDiscover(prompt, null, null)
+    setPrompt("")
+    setError(null)
+    setIsLoading(false)
+    setIsLoadingMore(false)
+    saveDiscover("", null, null)
   }
 
   const submitBtn = (label: string) => (
@@ -514,10 +532,10 @@ function DiscoverTab() {
       {isLoading ? "Generating..." : label}
     </button>
   )
-  // A small x inside the field, shown only when there is something to clear. Tapping it empties the
-  // field, including a query typed but not yet run, and never submits the form.
+  // A small x inside the field, shown only when there is something to clear. Tapping it clears the
+  // whole search, including a query typed but not yet run, and never submits the form.
   const clearField = (label: string) => prompt ? (
-    <button type="button" onClick={() => setPrompt("")} aria-label={label}
+    <button type="button" onClick={() => handleClearHistory("field")} aria-label={label}
       style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", display: "grid", placeItems: "center", width: 22, height: 22, padding: 0, border: "none", background: "none", color: "var(--bl-8a7560)", cursor: "pointer" }}>
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -608,7 +626,7 @@ function DiscoverTab() {
           }}
           actions={<>
             <button type="button" style={linkBtn} onClick={handleShowMore} disabled={isLoadingMore}>{isLoadingMore ? "Finding more..." : "Show me more"}</button>
-            <button type="button" style={linkBtn} onClick={handleClearHistory}>Clear</button>
+            <button type="button" style={linkBtn} onClick={() => handleClearHistory("link")}>Clear</button>
           </>}
         />
       )}
