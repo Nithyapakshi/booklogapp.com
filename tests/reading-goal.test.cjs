@@ -91,3 +91,11 @@ test("My Books and Stats count progress the same way", () => {
   assert.match(page, /readingStats\(books\)\.finishedThisYear/)
   assert.match(fs.readFileSync("components/stats-tab.tsx", "utf8"), /goalCard\?\.\(s\.finishedThisYear\)/)
 })
+test("the first-view outline shows once per place and year, and changes no sizes", () => {
+  const keys = [G.goalHighlightKey("a", 2027, "line"), G.goalHighlightKey("a", 2027, "card"), G.goalHighlightKey("a", 2028, "line"), G.goalHighlightKey("b", 2027, "line"), G.goalLineKey("a", 2027), G.goalProgressKey("a", 2027)]
+  assert.equal(new Set(keys).size, keys.length)
+  const outline = comp.match(/const outline: React\.CSSProperties = \{(.*)\}/)[1]
+  assert.match(outline, /border: "1px solid/); assert.match(outline, /boxShadow/)
+  assert.doesNotMatch(outline, /padding|margin|width|height|font|animation|transition/i)
+  assert.match(comp, /track\("goal\.highlighted", \{ place \}\)/)
+})

@@ -57,5 +57,7 @@ export function goalLineInSeason(today: Date): boolean {
 
 // Closing the line is remembered per reader and per year, so it comes back once each January.
 export const goalLineKey = (userId: string, year: number) => `bl-goal-line-${year}-${userId}`
+// The amber outline is shown once per reader, per year, in each place the goal appears.
+export const goalHighlightKey = (userId: string, year: number, place: "line" | "card") => `bl-goal-highlight-${place}-${year}-${userId}`
 // The progress line is closed on its own: hiding the question never hides progress once a goal is set.
 export const goalProgressKey = (userId: string, year: number) => `${goalLineKey(userId, year)}-progress`
