@@ -46,7 +46,7 @@ export const APPS: readonly AppEntry[] = [
   {
     name: "LibraryThing", url: "https://www.librarything.com",
     bestFor: "Cataloguing books you own",
-    cost: "Free, any number of books", worksOn: "Web, iPhone, Android", goodreads: "Yes",
+    cost: "Free, any number of books", worksOn: "Web, iPhone, Android (check your version)", goodreads: "Yes",
     choose: "You have a large home library and want library-style records, with tags and classification such as Dewey Decimal.",
   },
   {
