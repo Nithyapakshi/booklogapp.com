@@ -135,7 +135,8 @@ test('the Discover page shows one row: the catalogue matches, then the AI picks'
   assert.ok(picksAt > 0 && renderAt > picksAt && matchesAt > renderAt, 'AI request, then the picks, then the catalogue')
   assert.doesNotMatch(page, /await getCatalogueMatches/, 'the catalogue is never awaited inside the loading state')
   assert.match(page, /getCatalogueMatches\(asked\)\n\s+\.then\(found => \{\n\s+if \(run !== catalogueRun\.current\) return/, 'its answer is dropped when a newer search has started')
-  assert.match(page, /setCatalogue\(null\)\n    setSearchRowSeq\(n => n \+ 1\)\n    track\("discover\.ask_ai"\)/, 'the old row goes, and the row starts over, as soon as a new search starts')
+  assert.match(page, /setRecommendations\(results\)[\s\S]{0,300}setCatalogue\(null\)\n      setSearchRowSeq\(n => n \+ 1\)/, 'the new picks replace the old row, and it starts over to show them')
+  assert.equal(/setRecommendations\(null\)/.test(page.slice(page.indexOf('const handleSubmit = async'), page.indexOf('const handleShowMore = async'))), false, 'and the old books stay up while the new search runs')
   assert.match(page, /catalogueRun\.current\+\+\n    setRecommendations\(null\)/, 'Clear also drops an answer still in flight')
   assert.match(page, /setCatalogue\(found\)[\s\S]{0,400}saveCatalogueRow\(found\)/, 'the answer is stored by adding its row, never by writing the picks back')
   assert.match(page, /const next = addCatalogueRow\(sessionStorage\.getItem\(discoverKey\), found, prompt\)/, 'it merges into what the reader has already stored')
@@ -149,7 +150,7 @@ test('the Discover page shows one row: the catalogue matches, then the AI picks'
   assert.match(page, /badge: findInLibrary\(b\.id, b\.title, b\.author\) \? "In library"/, 'a book already on a shelf says so')
   // The controls on the merged row all still do their job.
   assert.match(page, /onClick=\{handleShowMore\}/, 'Show me more still adds picks')
-  assert.match(page, /onClick=\{\(\) => handleClearHistory\("link"\)\}/, 'Clear still clears the search')
+  assert.match(page, /onClick=\{\(\) => handleClearHistory\(\)\}/, 'Clear still clears the search')
   assert.match(page, /const pick = \(recommendations \|\| \[\]\)\.find/, 'a pick opens with its reason')
   assert.match(page, /if \(match\) openCandidate\(match\)/, 'a catalogue match opens as itself')
   assert.match(page, /setRecommendations\(recs\.length \? recs : null\); setCatalogue\(matches\.length \? matches : null\)/, 'the x removes the book from both lists')
