@@ -242,6 +242,9 @@ function DiscoverTab() {
   const [catalogue, setCatalogue] = React.useState<BookSearchResult[] | null>(null)
   // Which search the catalogue row belongs to, so an answer that arrives late for an older search is dropped.
   const catalogueRun = React.useRef(0)
+  // The words the books on screen were asked with. The field can be emptied or edited while they stay, so "Show me
+  // more" and the reason shown on a pick go by these, not by the field.
+  const askedFor = React.useRef("")
   // Bumped when a new search starts, and again when catalogue matches actually land in front of the picks, so the
   // carousel returns to its start instead of staying where scroll snapping left it. An answer with no matches changes
   // nothing, so it does not bump.
@@ -284,6 +287,7 @@ function DiscoverTab() {
       const saved = JSON.parse(raw)
       if (!isCurrentVisit(saved?.savedAt, Date.now())) { sessionStorage.removeItem(discoverKey); return }
       if (typeof saved?.prompt === "string") setPrompt(saved.prompt)
+      askedFor.current = typeof saved?.asked === "string" ? saved.asked : typeof saved?.prompt === "string" ? saved.prompt : ""
       if (Array.isArray(saved?.recommendations) && saved.recommendations.length) setRecommendations(saved.recommendations)
       if (Array.isArray(saved?.catalogue) && saved.catalogue.length) setCatalogue(saved.catalogue)
     } catch {}
@@ -295,7 +299,7 @@ function DiscoverTab() {
       const recs = nextRecs && nextRecs.length ? nextRecs.slice(0, 60) : null
       const cat = nextCatalogue && nextCatalogue.length ? nextCatalogue.slice(0, 20) : null
       if (!recs && !cat) sessionStorage.removeItem(discoverKey)
-      else sessionStorage.setItem(discoverKey, JSON.stringify({ prompt: nextPrompt, recommendations: recs, catalogue: cat, savedAt: Date.now() }))
+      else sessionStorage.setItem(discoverKey, JSON.stringify({ prompt: nextPrompt, asked: askedFor.current, recommendations: recs, catalogue: cat, savedAt: Date.now() }))
     } catch {}
   }
 
@@ -458,9 +462,8 @@ function DiscoverTab() {
     const run = ++catalogueRun.current
     setIsLoading(true)
     setError(null)
-    // The previous search's catalogue row belongs to the previous words: it goes as soon as a new search starts.
-    setCatalogue(null)
-    setSearchRowSeq(n => n + 1)
+    // The books from the last search stay on screen while this one runs (owner, 1 Jan 2027): they are replaced the
+    // moment the new picks arrive, so asking again never leaves the reader staring at an empty page.
     track("discover.ask_ai")
     try {
       // The picks are the answer the reader is waiting for, so nothing else is allowed in front of them: the AI
@@ -469,7 +472,12 @@ function DiscoverTab() {
       // older search is dropped.
       const results = await getAIBookRecommendations(await aiToken(), asked, [], ASK_AI_COUNT)
       if (run !== catalogueRun.current) return // cleared while it was running
+      askedFor.current = asked
       setRecommendations(results)
+      // The old catalogue row belonged to the old words, so it goes with them, and the new books put the row back to
+      // its start to show themselves.
+      setCatalogue(null)
+      setSearchRowSeq(n => n + 1)
       saveDiscover(asked, results, null)
       getCatalogueMatches(asked)
         .then(found => {
@@ -490,14 +498,15 @@ function DiscoverTab() {
   }
 
   const handleShowMore = async () => {
-    if (!prompt.trim() || !recommendations || isLoadingMore) return
+    const words = askedFor.current || prompt
+    if (!words.trim() || !recommendations || isLoadingMore || isLoading) return
     const run = catalogueRun.current
     setIsLoadingMore(true)
     setError(null)
     try {
       const seen = recommendations.map(r => `${r.title} by ${r.author}`)
       track("discover.ask_ai_more")
-      const more = await getAIBookRecommendations(await aiToken(), prompt, [...seen, ...dismissed.slice(-40).map(d => d.key.split("|")[0])], 8)
+      const more = await getAIBookRecommendations(await aiToken(), words, [...seen, ...dismissed.slice(-40).map(d => d.key.split("|")[0])], 8)
       if (run !== catalogueRun.current) return // cleared while it was running
       const have = new Set(recommendations.map(r => `${r.title}|${r.author}`.toLowerCase()))
       const fresh = more.filter((r: BookSearchResult) => !have.has(`${r.title}|${r.author}`.toLowerCase()))
@@ -512,10 +521,16 @@ function DiscoverTab() {
     }
   }
 
-  // The x in the field and the Clear link do the same thing (owner, 1 Jan 2027): the words, the books and the saved
-  // search all go, and an answer still on its way is dropped.
-  const handleClearHistory = (from: "field" | "link") => {
-    if (recommendations || catalogue) track("discover.cleared", { from })
+  // The x in the field empties the words and nothing else (owner, 1 Jan 2027): the books stay on screen until the next
+  // search replaces them, so the reader can retype without losing what they were looking at.
+  const handleClearField = () => {
+    setPrompt("")
+    saveDiscover("", recommendations, catalogue)
+  }
+
+  // The Clear link clears the words, the books and the saved search, and an answer still on its way is dropped.
+  const handleClearHistory = () => {
+    if (recommendations || catalogue) track("discover.cleared", { from: "link" })
     catalogueRun.current++
     setRecommendations(null)
     setCatalogue(null)
@@ -532,10 +547,10 @@ function DiscoverTab() {
       {isLoading ? "Generating..." : label}
     </button>
   )
-  // A small x inside the field, shown only when there is something to clear. Tapping it clears the
-  // whole search, including a query typed but not yet run, and never submits the form.
+  // A small x inside the field, shown only when there is something to clear. Tapping it empties the
+  // field, including a query typed but not yet run, and never submits the form.
   const clearField = (label: string) => prompt ? (
-    <button type="button" onClick={() => handleClearHistory("field")} aria-label={label}
+    <button type="button" onClick={() => handleClearField()} aria-label={label}
       style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", display: "grid", placeItems: "center", width: 22, height: 22, padding: 0, border: "none", background: "none", color: "var(--bl-8a7560)", cursor: "pointer" }}>
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -587,7 +602,7 @@ function DiscoverTab() {
       {isLoading && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "1rem 0" }}>
           <div style={{ width: "22px", height: "22px", border: "2.5px solid var(--bl-e0d5c4)", borderTopColor: "var(--bl-c17f3e)", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-          <p role="status" style={{ fontSize: "13px", color: "var(--bl-8a7560)" }}>{askSlow ? "Still working, almost there" : `Finding ${ASK_AI_COUNT} books, usually 10 to 20 seconds`}</p>
+          <p role="status" style={{ fontSize: "13px", color: "var(--bl-8a7560)" }}>{askSlow ? "Still working, almost there" : "Searching"}</p>
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}
@@ -603,7 +618,7 @@ function DiscoverTab() {
         </div>
       )}
 
-      {!isLoading && searchCards.length > 0 && (
+      {searchCards.length > 0 && (
         <DiscoverRowView
           rowKey="search" title="Books matching your search" resetToken={searchRowSeq} revealToken={matchRowSeq}
           books={searchCards} mobile={!desktop}
@@ -611,7 +626,7 @@ function DiscoverTab() {
             // A catalogue match opens as itself, with no AI reason attached; a pick keeps its reason.
             const key = bookKey(b.title, b.author)
             const pick = (recommendations || []).find((x: BookSearchResult) => bookKey(x.title, x.author) === key)
-            if (pick) { openCandidate(pick, prompt.trim() ? `It matches what you asked for: "${prompt.trim().slice(0, 120)}".` : undefined); return }
+            if (pick) { const words = askedFor.current.trim(); openCandidate(pick, words ? `It matches what you asked for: "${words.slice(0, 120)}".` : undefined); return }
             const match = (catalogue || []).find((x: BookSearchResult) => bookKey(x.title, x.author) === key)
             if (match) openCandidate(match)
           }}
@@ -625,8 +640,8 @@ function DiscoverTab() {
             saveDiscover(prompt, recs.length ? recs : null, matches.length ? matches : null)
           }}
           actions={<>
-            <button type="button" style={linkBtn} onClick={handleShowMore} disabled={isLoadingMore}>{isLoadingMore ? "Finding more..." : "Show me more"}</button>
-            <button type="button" style={linkBtn} onClick={() => handleClearHistory("link")}>Clear</button>
+            <button type="button" style={linkBtn} onClick={handleShowMore} disabled={isLoadingMore || isLoading}>{isLoadingMore ? "Finding more..." : "Show me more"}</button>
+            <button type="button" style={linkBtn} onClick={() => handleClearHistory()}>Clear</button>
           </>}
         />
       )}

@@ -44,10 +44,10 @@ test("search and barcode adds open the book's shelf; only My Books and Recommend
   assert.match(page, /source="discover" \/>/)
 })
 
-test("Ask AI is disabled while the box is empty and says how long it takes", () => {
+test("Ask AI is disabled while the box is empty and says it is searching", () => {
   const page = read("app/books/page.tsx")
   assert.match(page, /disabled=\{isLoading \|\| !prompt\.trim\(\)\}/)
-  assert.match(page, /Finding \$\{ASK_AI_COUNT\} books, usually 10 to 20 seconds/)
+  assert.match(page, /"Searching"/)
   assert.match(page, /"Still working, almost there"/)
   assert.match(page, /const ASK_AI_SLOW_MS = 20000/)
   assert.equal(page.includes("Analysing your preferences..."), false)
