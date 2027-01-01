@@ -41,6 +41,31 @@ export function goalPercent(done: number, target: number): number {
   return target > 0 ? Math.min(100, Math.max(0, Math.round((done / target) * 100))) : 0
 }
 
+// Days in the goal's year, and which day today is: the ring shows "Day 12 of 365" beside the goal, so a reader sees how
+// much of the year is gone next to how much of the goal is done.
+export function goalDaysInYear(year: number): number {
+  const days = Math.round((new Date(year + 1, 0, 1).getTime() - new Date(year, 0, 1).getTime()) / 86400000)
+  return days > 0 ? days : 365
+}
+export function goalDayOfYear(now: Date, year: number): number {
+  const start = new Date(year, 0, 1).getTime()
+  const at = now.getTime()
+  if (!Number.isFinite(at) || at <= start) return 1
+  return Math.min(goalDaysInYear(year), Math.round((at - start) / 86400000) + 1)
+}
+
+// How far through the goal's year we are, 0 to 100. The goal line draws it as a hairline on the books bar, so progress
+// and pace read in one glance: the bar is how many books, the hairline is how much of the year has gone.
+export function goalYearProgress(now: Date, year: number): number {
+  const start = new Date(year, 0, 1).getTime()
+  const end = new Date(year + 1, 0, 1).getTime()
+  const at = now.getTime()
+  if (!Number.isFinite(at) || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0
+  if (at <= start) return 0
+  if (at >= end) return 100
+  return ((at - start) / (end - start)) * 100
+}
+
 // The line under the bar. Never says a reader is behind.
 export function goalNote(done: number, target: number, year: number): string {
   if (done <= 0) return `Your first finished book of ${year} will show here. Only books with a ${year} finish date count.`
