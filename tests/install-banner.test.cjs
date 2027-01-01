@@ -8,6 +8,8 @@ const sidebar = fs.readFileSync('components/sidebar.tsx', 'utf8')
 
 test('the Android bar carries the approved words, one line and one button', () => {
   assert.match(banner, /Get BookLog on your home screen/, 'the line he approved')
+  assert.match(banner, /phone \? "Get BookLog on your home screen" : "Get BookLog on your computer"/, 'a computer has no home screen')
+  assert.match(banner, /phone \? "android" : "desktop"/, 'and is counted as a desktop')
   assert.match(banner, />\s*Install\s*</, 'one Install button')
   assert.equal((banner.match(/<button/g) || []).length, 2, 'the Install button and the x, nothing else')
   assert.match(banner, /aria-label="Dismiss install prompt"/, 'the x is labelled')
@@ -34,8 +36,8 @@ test('the x hides it for that session only', () => {
   assert.doesNotMatch(banner, /localStorage/, 'not remembered forever: it is a per-session dismissal')
 })
 
-test('it sits above the tab bar on a phone and on the bottom edge on a desktop', () => {
-  assert.ok(banner.includes('bottom-[60px] md:bottom-0'), 'above the tab bar on a phone, the bottom edge on a desktop')
+test('it sits above the tab bar on a phone and in the corner on a desktop', () => {
+  assert.match(banner, /bottom-\[60px\][^`]*md:left-auto md:right-6 md:bottom-6/, 'above the tab bar on a phone; on a desktop a corner card that never covers the sidebar')
   const tag = banner.slice(banner.indexOf('data-testid="install-banner"')).split('>')[0]
   assert.doesNotMatch(tag, /display:|position:|bottom:|zIndex/, 'placement is classes only: an inline style would win over the breakpoints')
   assert.match(banner, /src="\/icons\/icon-192\.png"/, 'the app icon he saw in the mockup')
