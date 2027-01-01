@@ -143,13 +143,14 @@ export function rankSearchResults(query: string, books: BookSearchResult[]): Boo
     const listed = [...unique.values()].filter(y => y.base === x.base && isExact(y))
     const twin = listed.find(y => sameAuthor(y.book.author, x.book.author))
     if (twin) {
-      if (twin !== unique.get(x.base) && twin.author === x.author && isNewerEdition(x.book, twin.book, x.quality, twin.quality)) unique.set(x.base + "|" + x.author, x)
+      if (twin !== unique.get(x.base) && twin.author === x.author && isNewerEdition(x.book, twin.book, x.quality, twin.quality)) unique.set(x.base + "|" + x.author, { ...x, index: twin.index })
       continue
     }
     if (listed.length >= SAME_TITLE_AUTHORS || x.book.title.includes(" / ")) continue
     if (DERIVATIVE.test(x.title + " " + x.author) && !DERIVATIVE.test(q)) continue
     if (exactAuthors.some(a => a !== normalise(x.book.author.split(",")[0]) && hasPhrase(x.title, a))) continue
-    unique.set(x.base + "|" + x.author, x)
+    // Never ahead of the lead, even when the lead is a newer edition found further down.
+    unique.set(x.base + "|" + x.author, { ...x, index: Math.max(x.index, unique.get(x.base)!.index + 0.5) })
   }
   const rank = (x: typeof ranked[number]) => isExact(x) ? x.score : Math.min(x.score, 85)
   const sorted = [...unique.values()].sort((a,b) => rank(b)-rank(a) || a.index-b.index)

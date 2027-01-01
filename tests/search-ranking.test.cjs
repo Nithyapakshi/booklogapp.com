@@ -87,3 +87,6 @@ test('one author spelled several ways, editions and summaries never count as dif
   assert.deepEqual(ids('The Habit', [b('ok', 'A Habit', 'James Clear'), b('s', 'A Habit: Summary', 'Quick Reads'), b('n', 'A Habit', 'SparkNotes'), b('c', 'A Habit: Lessons from James Clear', 'Some One')]), ['ok'])
   assert.deepEqual(ids('The Home', [b('m', 'A Home', 'Toni Morrison'), b('old', 'A Home', 'Harlan Coben', { publishedYear: 1990 }), b('new', 'A Home', 'Harlan Coben', { publishedYear: 2016 })]), ['m', 'new'])
 })
+test('the lead book stays first when its newer edition sits further down the list', () => {
+  assert.deepEqual(ids('The Home', [b('old', 'A Home', 'Toni Morrison', { publishedYear: 2000 }), b('o', 'A Home', 'Harlan Coben'), b('new', 'A Home', 'Toni Morrison', { publishedYear: 2012 })]), ['new', 'o'])
+})
