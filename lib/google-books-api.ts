@@ -67,35 +67,64 @@ export function isNewerEdition(a: { cover?: string; publishedYear?: number }, b:
   return qualityA > qualityB
 }
 
+// Books made about another book. They never sit behind an exact title match, unless the reader typed the word.
+const DERIVATIVE = /\b(?:workbook|journal|tracker|planner|log ?book|notebook|cheat sheet|quiz|summary|summaries|summarized|study guide|reading guide|companion guide|unofficial|analysis of|notes on|trivia|cliffsnotes|sparknotes|conversation starters|key takeaways|box set|boxed set|collection set)\b/
+
 export function rankSearchResults(query: string, books: BookSearchResult[]): BookSearchResult[] {
   const normalise = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
   const baseTitle = (s: string) => normalise(s.split(":")[0].replace(/\s*\([^)]*(?:edition|anniversary)[^)]*\)\s*/gi, ""))
+  // "The Reluctant Spy" must find "A Reluctant Spy": a leading the / a / an never decides a match. A title that is
+  // only an article ("A") is left alone.
+  const core = (s: string) => s.replace(/^(?:the|an?) (?=.)/, "")
+  const hasPhrase = (text: string, phrase: string) => (" " + text + " ").includes(" " + phrase + " ")
   const q = normalise(query)
   if (!q) return []
-  const words = q.split(" ")
+  const qCore = core(q)
+  const words = qCore.split(" ")
   const ranked = books.map((book, index) => {
     const title = normalise(book.title), base = baseTitle(book.title), author = normalise(book.author)
     const haystack = (title + " " + author).split(" ")
     const coverage = words.filter(w => haystack.some(t => t === w || (w.length >= 3 && t.startsWith(w)))).length / words.length
-    const exactTitle = title === q || base === q
+    const typedTitle = title === q || base === q
+    const exactTitle = typedTitle || core(title) === qCore || core(base) === qCore
     const exactAuthor = author === q
     const phrase = title.includes(q) || author.includes(q)
-    const score = exactTitle ? 120 : exactAuthor ? 110 : phrase ? 85 : Math.round(coverage * 70)
-    return { book, index, score, coverage, quality: Number(!!book.cover) * 4 + Number(!!book.description) * 2 + Number(!!book.publishedYear) }
+    // The title exactly as typed stays ahead of one that differs only by its article. A reader who typed an article
+    // more likely has the wrong one ("A" for "The") than one too many.
+    const swapped = qCore !== q && core(base) !== base
+    const score = typedTitle ? 120 : exactTitle ? (swapped ? 117 : 115) : exactAuthor ? 110 : phrase ? 85 : Math.round(coverage * 70)
+    return { book, index, title, base, author, exactTitle, exactAuthor, score, coverage, quality: Number(!!book.cover) * 4 + Number(!!book.description) * 2 + Number(!!book.publishedYear) }
   }).filter(x => x.score >= 55 && x.coverage >= 0.75)
   const hasExactAuthor = ranked.some(x => x.score === 110)
-  const hasExactTitle = !hasExactAuthor && ranked.some(x => x.score === 120)
-  const finalists = ranked.filter(x => hasExactTitle ? x.score === 120 : hasExactAuthor ? x.score === 110 : true)
+  const hasExactTitle = !hasExactAuthor && ranked.some(x => x.exactTitle)
+  const exactAuthors = ranked.filter(x => x.exactTitle).map(x => normalise(x.book.author.split(",")[0])).filter(a => a && a !== "unknown author")
+  // An exact match leads, and other strong matches follow it. Strong means the typed words appear together, as whole
+  // words: in the author for an author search (never a biography titled with the name), in the title for a title
+  // search. Translations, workbooks and books about the matched book are still left out.
+  const strong = (x: typeof ranked[number]) => {
+    if (hasExactAuthor) return hasPhrase(x.author, q)
+    // Brackets hold a language or a series name, and " / " joins the titles of a bundle: neither is the title itself.
+    const plain = normalise(x.book.title.replace(/\([^)]*\)/g, " "))
+    if (!hasPhrase(plain, words.length > 1 ? qCore : q) || core(plain) === qCore || x.book.title.includes(" / ")) return false
+    if (DERIVATIVE.test(x.title) && !DERIVATIVE.test(q)) return false
+    return !exactAuthors.some(a => hasPhrase(x.title, a))
+  }
+  const isExact = (x: typeof ranked[number]) => hasExactTitle ? x.exactTitle : hasExactAuthor && x.score === 110
+  const finalists = hasExactTitle || hasExactAuthor ? ranked.filter(x => isExact(x) || strong(x)) : ranked
   const unique = new Map<string, typeof ranked[number]>()
   for (const result of finalists) {
-    const key = baseTitle(result.book.title) + (hasExactTitle ? "" : "|" + normalise(result.book.author))
+    // An exact title keeps one result whoever the author is; otherwise different authors are never merged.
+    const key = hasExactTitle && isExact(result) ? result.base : core(result.base) + "|" + result.author
     const prev = unique.get(key)
     // Editions of the same title collapse to one result, and the newest edition wins (a cover beats no cover,
-    // then the later publication year). Different authors are never merged.
-    if (!prev || result.score > prev.score || (result.score === prev.score && normalise(result.book.author) === normalise(prev.book.author) && isNewerEdition(result.book, prev.book, result.quality, prev.quality))) unique.set(key, result)
+    // then the later publication year).
+    if (!prev || result.score > prev.score || (result.score === prev.score && result.author === prev.author && isNewerEdition(result.book, prev.book, result.quality, prev.quality))) unique.set(key, result)
   }
-  const sorted = [...unique.values()].sort((a,b) => b.score-a.score || a.index-b.index)
-  const cutoff = sorted.length ? Math.max(55, sorted[0].score - 25) : 55
+  const rank = (x: typeof ranked[number]) => isExact(x) ? x.score : Math.min(x.score, 85)
+  const sorted = [...unique.values()].sort((a,b) => rank(b)-rank(a) || a.index-b.index)
+    // The same book catalogued both with and without its article ("The Hobbit", "Hobbit") shows once.
+    .filter((x, i, all) => !all.slice(0, i).some(y => core(y.base) === core(x.base) && y.author === x.author))
+  const cutoff = hasExactTitle || hasExactAuthor || !sorted.length ? 55 : Math.max(55, sorted[0].score - 25)
   return sorted.filter(x => x.score >= cutoff).slice(0,5).map(x => ({ ...x.book, title: x.book.title.replace(/\s*\([^)]*(?:edition|anniversary)[^)]*\)\s*/gi, " ").trim() || x.book.title }))
 }
 
@@ -136,8 +165,20 @@ function openLibraryCover(doc: { title: string; cover_i?: unknown; editions?: { 
   return Number.isSafeInteger(id) && Number(id) > 0 ? `https://covers.openlibrary.org/b/id/${id}-M.jpg` : ""
 }
 
-// Free fallback used only when Google Books keeps failing: Open Library free-text search.
+// Free fallback used only when Google Books keeps failing: Open Library free-text search. Open Library requires every
+// word, so "The Reluctant Spy" never returns "A Reluctant Spy". A search that starts with an article also asks without
+// it; the results as typed stay first.
 async function openLibrarySearch(query: string, editionOnly: boolean): Promise<BookSearchResult[]> {
+  const bare = query.trim().replace(/^(?:the|an?)\s+(?=\S)/i, "")
+  const [typed, without] = await Promise.all([
+    openLibraryQuery(query, editionOnly),
+    bare !== query.trim() ? openLibraryQuery(bare, editionOnly) : Promise.resolve([]),
+  ])
+  const seen = new Set(typed.map(b => b.id))
+  return [...typed, ...without.filter(b => !seen.has(b.id))]
+}
+
+async function openLibraryQuery(query: string, editionOnly: boolean): Promise<BookSearchResult[]> {
   try {
     const fields = "key,title,author_name,cover_i,first_publish_year,subject" + (editionOnly ? ",editions,editions.key,editions.title,editions.cover_i" : "")
     const u = new URLSearchParams({ q: query, limit: "20", language: "eng", fields })
