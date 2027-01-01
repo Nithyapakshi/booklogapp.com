@@ -48,10 +48,10 @@ export function goalDaysInYear(year: number): number {
   return days > 0 ? days : 365
 }
 export function goalDayOfYear(now: Date, year: number): number {
-  const start = new Date(year, 0, 1).getTime()
-  const at = now.getTime()
-  if (!Number.isFinite(at) || at <= start) return 1
-  return Math.min(goalDaysInYear(year), Math.round((at - start) / 86400000) + 1)
+  if (!Number.isFinite(now.getTime()) || now.getFullYear() < year) return 1
+  if (now.getFullYear() > year) return goalDaysInYear(year)
+  // Calendar days, so the count changes at midnight and a clock change never moves it.
+  return Math.round((Date.UTC(year, now.getMonth(), now.getDate()) - Date.UTC(year, 0, 1)) / 86400000) + 1
 }
 
 // How far through the goal's year we are, 0 to 100. The goal line draws it as a hairline on the books bar, so progress

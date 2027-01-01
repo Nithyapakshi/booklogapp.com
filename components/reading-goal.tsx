@@ -135,8 +135,8 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
   const [first, settle] = useFirstView(goalHighlightKey(userId, goal.year, "line"), "line", visible || progress)
   // Where the year has got to, drawn on the bar. Set after mount so the first paint never differs between server and
   // browser; until then the bar simply shows the books.
-  const [yearPct, setYearPct] = React.useState<number | null>(null)
-  const [dayOfYear, setDayOfYear] = React.useState<number | null>(null)
+  const [yearPct, setYearPct] = useState<number | null>(null)
+  const [dayOfYear, setDayOfYear] = useState<number | null>(null)
   useEffect(() => {
     if (!progress || goal.target === null) { setYearPct(null); setDayOfYear(null); return }
     const now = new Date()
@@ -176,8 +176,8 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
               <span style={ringNum}>{done}</span>
             </span>
             <span style={ringText}>
-              <span style={ringTitle}>{done} <span style={ringOf}>of {goal.target} books in {goal.year}</span></span>
-              <span style={ringPace}>Day {dayOfYear ?? 1} of {goalDaysInYear(goal.year)} · <span style={ringStats}>Stats</span></span>
+              <span style={ringTitle}>{done} <span style={ringOf}>of {goalBooks(goal.target)} in {goal.year}</span></span>
+              <span style={ringPace}>{dayOfYear !== null && <>Day {dayOfYear} of {goalDaysInYear(goal.year)} · </>}<span style={ringStats}>Stats</span></span>
             </span>
           </button>
           {hideButton}
