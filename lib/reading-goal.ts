@@ -54,18 +54,6 @@ export function goalDayOfYear(now: Date, year: number): number {
   return Math.round((Date.UTC(year, now.getMonth(), now.getDate()) - Date.UTC(year, 0, 1)) / 86400000) + 1
 }
 
-// How far through the goal's year we are, 0 to 100. The goal line draws it as a hairline on the books bar, so progress
-// and pace read in one glance: the bar is how many books, the hairline is how much of the year has gone.
-export function goalYearProgress(now: Date, year: number): number {
-  const start = new Date(year, 0, 1).getTime()
-  const end = new Date(year + 1, 0, 1).getTime()
-  const at = now.getTime()
-  if (!Number.isFinite(at) || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0
-  if (at <= start) return 0
-  if (at >= end) return 100
-  return ((at - start) / (end - start)) * 100
-}
-
 // The line under the bar. Never says a reader is behind.
 export function goalNote(done: number, target: number, year: number): string {
   if (done <= 0) return `Your first finished book of ${year} will show here. Only books with a ${year} finish date count.`

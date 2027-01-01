@@ -13,7 +13,7 @@ import { track } from "@/lib/usage"
 import type { ReadingGoal } from "@/hooks/use-reading-goal"
 import {
   GOAL_MAX, GOAL_MIN, GOAL_PICKS, GOAL_START, cleanGoalInput, goalBooks, goalHighlightKey, goalLineInSeason, goalLineKey, goalProgressKey,
-  goalDayOfYear, goalDaysInYear, goalNote, goalPace, goalPercent, goalProgress, goalYearProgress, parseGoal,
+  goalDayOfYear, goalDaysInYear, goalNote, goalPace, goalPercent, goalProgress, parseGoal,
 } from "@/lib/reading-goal"
 
 const sheet = "top-auto bottom-0 left-0 right-0 translate-x-0 translate-y-0 max-w-none rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-6 pb-[max(20px,env(safe-area-inset-bottom))] max-h-[100dvh] overflow-y-auto md:top-[50%] md:bottom-auto md:left-[50%] md:right-auto md:translate-x-[-50%] md:translate-y-[-50%] md:max-w-[440px] md:rounded-2xl md:border"
@@ -89,19 +89,19 @@ function useFirstView(key: string, place: "line" | "card", shown: boolean): [boo
 
 const line: React.CSSProperties = { ...sans, display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--bl-f3ede3)", border: "1px solid var(--bl-e0d5c4)", borderRadius: "10px", marginBottom: "16px", maxWidth: "560px", minHeight: "48px", paddingLeft: "14px", fontSize: "14px", color: "var(--bl-2d2416)" }
 // The goal line as a ring (owner, 1 Jan): the same slim line, now carrying a small ring that fills toward the year's
-// goal with the count inside it, a thin outer arc marking how far the year has gone, and the count and pace beside it.
+// goal with the count inside it, and the count and the day of the year beside it. One ring only: the year is words.
 // It works at any goal size, which a row of one box per book could not, and it stays as short as the line it replaced.
 const ringLine: React.CSSProperties = { ...line, gap: "12px", paddingLeft: "12px", paddingRight: "4px", paddingTop: "9px", paddingBottom: "9px" }
 const ringTap: React.CSSProperties = { ...sans, flex: 1, minWidth: 0, minHeight: "44px", display: "flex", alignItems: "center", gap: "12px", background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer" }
 const ringBox: React.CSSProperties = { position: "relative", width: "44px", height: "44px", flexShrink: 0 }
-const ringNum: React.CSSProperties = { position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: "14px", fontWeight: 600, color: "var(--bl-2d2416)" }
+const ringNum: React.CSSProperties = { position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: "16px", fontWeight: 600, color: "var(--bl-2d2416)" }
 const ringText: React.CSSProperties = { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "3px" }
 const ringTitle: React.CSSProperties = { fontSize: "14px", fontWeight: 600, color: "var(--bl-2d2416)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }
 const ringOf: React.CSSProperties = { fontWeight: 500, color: "var(--bl-8a7560)" }
 const ringPace: React.CSSProperties = { fontSize: "12px", color: "var(--bl-6b5c42)" }
 const ringStats: React.CSSProperties = { color: "var(--bl-8a5a1e)", textDecoration: "underline", textUnderlineOffset: "2px" }
-const RING_R = 17, RING_YEAR_R = 21.25 // the year arc sits clear of the ring and inside the 44px box
-const RING_C = 2 * Math.PI * RING_R, RING_YEAR_C = 2 * Math.PI * RING_YEAR_R
+const RING_R = 19
+const RING_C = 2 * Math.PI * RING_R
 
 export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoal; done: number; userId: string; onOpenStats: () => void }) {
   const [open, setOpen] = useState(false)
@@ -133,15 +133,11 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
     track("goal.progress_shown")
   }, [progress, key])
   const [first, settle] = useFirstView(goalHighlightKey(userId, goal.year, "line"), "line", visible || progress)
-  // Where the year has got to, drawn on the bar. Set after mount so the first paint never differs between server and
-  // browser; until then the bar simply shows the books.
-  const [yearPct, setYearPct] = useState<number | null>(null)
+  // The day of the year, set after mount so the first paint never differs between server and browser.
   const [dayOfYear, setDayOfYear] = useState<number | null>(null)
   useEffect(() => {
-    if (!progress || goal.target === null) { setYearPct(null); setDayOfYear(null); return }
-    const now = new Date()
-    setYearPct(goalYearProgress(now, goal.year))
-    setDayOfYear(goalDayOfYear(now, goal.year))
+    if (!progress || goal.target === null) { setDayOfYear(null); return }
+    setDayOfYear(goalDayOfYear(new Date(), goal.year))
   }, [progress, goal.target, goal.year])
 
   if (justSaved && goal.target !== null) {
@@ -170,8 +166,6 @@ export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoa
                 <circle cx="22" cy="22" r={RING_R} fill="none" stroke="var(--bl-e0d5c4)" strokeWidth="5" />
                 {done > 0 && <circle cx="22" cy="22" r={RING_R} fill="none" stroke="var(--bl-c17f3e)" strokeWidth="5" strokeLinecap="round"
                   strokeDasharray={`${(goalPercent(done, goal.target) / 100) * RING_C} ${RING_C}`} transform="rotate(-90 22 22)" />}
-                {yearPct !== null && <circle cx="22" cy="22" r={RING_YEAR_R} fill="none" stroke="var(--bl-6b5c42)" strokeWidth="1.5" opacity="0.7"
-                  strokeDasharray={`${(yearPct / 100) * RING_YEAR_C} ${RING_YEAR_C}`} transform="rotate(-90 22 22)" />}
               </svg>
               <span style={ringNum}>{done}</span>
             </span>

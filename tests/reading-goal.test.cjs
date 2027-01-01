@@ -100,11 +100,7 @@ test("the first-view outline shows once per place and year, and changes no sizes
   assert.match(comp, /track\("goal\.highlighted", \{ place \}\)/)
 })
 
-test("the year marker and the day count track the year, whatever the year", () => {
-  assert.equal(G.goalYearProgress(new Date(2027, 0, 1), 2027), 0, "day one is zero")
-  assert.equal(G.goalYearProgress(new Date(2026, 5, 1), 2027), 0, "a date before the year is zero")
-  assert.equal(G.goalYearProgress(new Date(2028, 0, 1), 2027), 100, "once the year is over it is full")
-  assert.ok(Math.abs(G.goalYearProgress(new Date(2027, 6, 2), 2027) - 49.6) < 1, "early July is about half way")
+test("the day count tracks the year, whatever the year", () => {
   assert.equal(G.goalDaysInYear(2027), 365)
   assert.equal(G.goalDaysInYear(2028), 366, "leap years are counted properly")
   assert.equal(G.goalDayOfYear(new Date(2027, 0, 1), 2027), 1)
@@ -116,17 +112,17 @@ test("the year marker and the day count track the year, whatever the year", () =
   assert.equal(G.goalDayOfYear(new Date(2029, 0, 1), 2027), 365, "and it never runs past the year")
 })
 
-test("the goal line is a ring that fills per book, with the year drawn outside it", () => {
+test("the goal line is a ring that fills per book, and nothing is drawn outside it", () => {
   const ring = comp.slice(comp.indexOf("const ringLine"), comp.indexOf("function GoalCard"))
   assert.match(ring, /strokeDasharray=\{`\$\{\(goalPercent\(done, goal\.target\) \/ 100\) \* RING_C\} \$\{RING_C\}`\}/, "the ring fills by finished books, so any goal size works")
-  assert.match(ring, /yearPct !== null && <circle[^>]*strokeWidth="1\.5"/, "a thin outer arc is the year")
+  assert.equal((ring.match(/<circle/g) || []).length, 2, "one ring: its track and its fill")
   assert.match(ring, /<span style=\{ringNum\}>\{done\}<\/span>/, "the count sits inside the ring")
   assert.match(ring, /of \{goalBooks\(goal\.target\)\} in \{goal\.year\}/, "and the goal beside it, never hardcoded")
   assert.match(ring, /Day \{dayOfYear\} of \{goalDaysInYear\(goal\.year\)\}/, "with the day of the year")
   assert.match(ring, /aria-label=\{`\$\{goalProgress\(done, goal\.target, goal\.year\)\}\. See it in Stats`\}/, "the whole line still reads out and opens Stats")
   assert.match(ring, /<span style=\{ringStats\}>Stats<\/span>/, "Stats stays visible")
   assert.match(comp, /onClick=\{close\} style=\{\{ width: "44px"/, "the hide x is kept")
-  assert.match(ring, /setYearPct\(goalYearProgress/, "the marker is set after mount, so server and browser agree")
+  assert.match(ring, /setDayOfYear\(goalDayOfYear/, "the day is set after mount, so server and browser agree")
   assert.match(comp, /Set a reading goal for \{goal\.year\}/, "and the ask state is untouched")
 })
 test("the goal screens use no name they do not import", () => {
