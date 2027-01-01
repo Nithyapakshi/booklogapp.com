@@ -466,6 +466,17 @@ function DiscoverTab() {
       {isLoading ? "Generating..." : label}
     </button>
   )
+  // A small x inside the field, shown only when there is something to clear. Tapping it empties the
+  // field, including a query typed but not yet run, and never submits the form.
+  const clearField = (label: string) => prompt ? (
+    <button type="button" onClick={() => setPrompt("")} aria-label={label}
+      style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", display: "grid", placeItems: "center", width: 22, height: 22, padding: 0, border: "none", background: "none", color: "var(--bl-8a7560)", cursor: "pointer" }}>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+  ) : null
+
   const linkBtn: React.CSSProperties = { fontSize: 11, color: "var(--bl-8a7560)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline", fontFamily: "'DM Sans', sans-serif" }
   const aiBooks = (recommendations || []).map(r => ({ id: r.id, title: r.title, author: r.author, cover: r.cover, badge: findInLibrary(r.id, r.title, r.author) ? "In library" : undefined }))
   const hasAnything = !!recommendations || shownRows.length > 0 || !!topPick || surveyRows.length > 0
@@ -477,20 +488,26 @@ function DiscoverTab() {
         <div style={{ background: "var(--bl-fff)", border: "0.5px solid var(--bl-e0d5c4)", borderRadius: "10px", padding: "1.25rem" }}>
           <h2 style={{ fontFamily: "Georgia, serif", fontSize: "15px", color: "var(--bl-1a1208)", fontWeight: "normal", marginBottom: "0.75rem" }}>Tell us what you like</h2>
           <form onSubmit={handleSubmit}>
-            <Textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="I enjoy literary fiction with strong character development..."
-              maxLength={AI_MAX_QUERY_CHARS}
-              style={{ width: "100%", minHeight: "70px", maxHeight: "70px", fontSize: "13px", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: "7px", background: "var(--bl-faf7f2)", color: "var(--bl-1a1208)", resize: "none", marginBottom: "0.625rem" }}
-            />
+            <div style={{ position: "relative", marginBottom: "0.625rem" }}>
+              <Textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="I enjoy literary fiction with strong character development..."
+                maxLength={AI_MAX_QUERY_CHARS}
+                style={{ width: "100%", minHeight: "70px", maxHeight: "70px", fontSize: "13px", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: "7px", background: "var(--bl-faf7f2)", color: "var(--bl-1a1208)", resize: "none", paddingRight: prompt ? "28px" : undefined }}
+              />
+              {clearField("Clear the search")}
+            </div>
             <div style={{ display: "flex", justifyContent: "flex-end" }}>{submitBtn("Get Recommendations")}</div>
           </form>
         </div>
       ) : (
         <form onSubmit={handleSubmit} data-testid="ai-bar" style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bl-fff)", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: 24, padding: "6px 6px 6px 14px" }}>
           <span style={{ color: "var(--bl-c17f3e)" }}>✦</span>
-          <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Tell us what you are in the mood for" style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 13, color: "var(--bl-1a1208)", fontFamily: "'DM Sans', sans-serif" }} />
+          <div style={{ position: "relative", flex: 1, minWidth: 0, display: "flex", alignItems: "center" }}>
+            <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Tell us what you are in the mood for" style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 13, color: "var(--bl-1a1208)", fontFamily: "'DM Sans', sans-serif", paddingRight: prompt ? "26px" : undefined }} />
+            {clearField("Clear the search")}
+          </div>
           {submitBtn("Find me a book")}
         </form>
       )}
