@@ -1,6 +1,8 @@
 "use client"
 // Yearly reading goal.
-// - GoalLine: one closable line on My Books, only while there is no goal for this year.
+// - GoalLine: one closable line on My Books. It asks for a goal while there is none (January to October), and
+//   shows progress all year once there is one. Each state is closed separately, so hiding the question never
+//   hides progress later.
 // - GoalCard: progress at the top of Stats, counted from finish dates already in the library.
 // - GoalDialog: the one question, shared by both. Bottom sheet on phones, centred on wider screens.
 // Goals live in their own table; nothing here changes a book.
@@ -10,8 +12,8 @@ import { serif, sans, card, muted, nudge, heading, primaryButton } from "@/compo
 import { track } from "@/lib/usage"
 import type { ReadingGoal } from "@/hooks/use-reading-goal"
 import {
-  GOAL_MAX, GOAL_MIN, GOAL_PICKS, GOAL_START, cleanGoalInput, goalBooks, goalLineInSeason, goalLineKey,
-  goalNote, goalPace, goalPercent, parseGoal,
+  GOAL_MAX, GOAL_MIN, GOAL_PICKS, GOAL_START, cleanGoalInput, goalBooks, goalHighlightKey, goalLineInSeason, goalLineKey, goalProgressKey,
+  goalNote, goalPace, goalPercent, goalProgress, parseGoal,
 } from "@/lib/reading-goal"
 
 const sheet = "top-auto bottom-0 left-0 right-0 translate-x-0 translate-y-0 max-w-none rounded-t-2xl rounded-b-none border-x-0 border-b-0 p-6 pb-[max(20px,env(safe-area-inset-bottom))] max-h-[100dvh] overflow-y-auto md:top-[50%] md:bottom-auto md:left-[50%] md:right-auto md:translate-x-[-50%] md:translate-y-[-50%] md:max-w-[440px] md:rounded-2xl md:border"
@@ -68,17 +70,35 @@ function GoalDialog({ goal, from, onClose, onSaved }: { goal: ReadingGoal; from:
   )
 }
 
+// First time a reader sees the goal in a place: an amber outline, drawn without changing any size. It settles when
+// they tap or close it, or the next time they come back. If the browser cannot remember it, it is never shown.
+const outline: React.CSSProperties = { border: "1px solid var(--bl-c17f3e)", boxShadow: "0 0 0 1px var(--bl-c17f3e)" }
+function useFirstView(key: string, place: "line" | "card", shown: boolean): [boolean, () => void] {
+  const [first, setFirst] = useState(false)
+  useEffect(() => {
+    if (!shown) return
+    try {
+      if (window.localStorage.getItem(key)) return
+      window.localStorage.setItem(key, "seen")
+    } catch { return }
+    setFirst(true)
+    track("goal.highlighted", { place })
+  }, [key, place, shown])
+  return [first, () => setFirst(false)]
+}
+
 const line: React.CSSProperties = { ...sans, display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--bl-f3ede3)", border: "1px solid var(--bl-e0d5c4)", borderRadius: "10px", marginBottom: "16px", maxWidth: "560px", minHeight: "48px", paddingLeft: "14px", fontSize: "14px", color: "var(--bl-2d2416)" }
 
-export function GoalLine({ goal, userId, onOpenStats }: { goal: ReadingGoal; userId: string; onOpenStats: () => void }) {
+export function GoalLine({ goal, done, userId, onOpenStats }: { goal: ReadingGoal; done: number; userId: string; onOpenStats: () => void }) {
   const [open, setOpen] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Hidden until the saved choice is read, so a closed line never flashes back.
-  const [closed, setClosed] = useState(true)
-  const key = goalLineKey(userId, goal.year)
+  const [choice, setChoice] = useState<{ key: string; closed: boolean } | null>(null)
+  const key = goal.target === null ? goalLineKey(userId, goal.year) : goalProgressKey(userId, goal.year)
   useEffect(() => {
-    try { setClosed(window.localStorage.getItem(key) === "closed") } catch { setClosed(false) }
+    try { setChoice({ key, closed: window.localStorage.getItem(key) === "closed" }) } catch { setChoice({ key, closed: false }) }
   }, [key])
+  const closed = choice?.key !== key || choice.closed
   const visible = goal.ready && goal.target === null && !closed && goalLineInSeason(new Date())
   // Counted once per reader, year and browser.
   useEffect(() => {
@@ -89,6 +109,16 @@ export function GoalLine({ goal, userId, onOpenStats }: { goal: ReadingGoal; use
     } catch { return }
     track("goal.line_shown")
   }, [visible, key])
+  const progress = goal.ready && goal.target !== null && !closed && !justSaved
+  useEffect(() => {
+    if (!progress) return
+    try {
+      if (window.localStorage.getItem(key)) return
+      window.localStorage.setItem(key, "seen")
+    } catch { return }
+    track("goal.progress_shown")
+  }, [progress, key])
+  const [first, settle] = useFirstView(goalHighlightKey(userId, goal.year, "line"), "line", visible || progress)
 
   if (justSaved && goal.target !== null) {
     return (
@@ -98,16 +128,18 @@ export function GoalLine({ goal, userId, onOpenStats }: { goal: ReadingGoal; use
       </div>
     )
   }
-  if (!visible) return null
+  if (!visible && !progress) return null
   const close = () => {
-    setClosed(true)
-    track("goal.line_closed")
+    setChoice({ key, closed: true })
+    track("goal.line_closed", { state: progress ? "progress" : "ask" })
     try { window.localStorage.setItem(key, "closed") } catch { /* hidden for this visit only */ }
   }
   return (
     <>
-      <div style={line}>
-        <button type="button" onClick={() => setOpen(true)} style={{ ...textButton, flex: 1, minHeight: "48px" }}>Set a reading goal for {goal.year}</button>
+      <div style={first ? { ...line, ...outline } : line}>
+        {progress && goal.target !== null
+          ? <button type="button" aria-label={`${goalProgress(done, goal.target, goal.year)}. See it in Stats`} onClick={onOpenStats} style={{ ...textButton, flex: 1, minHeight: "48px" }}>{goalProgress(done, goal.target, goal.year)}</button>
+          : <button type="button" onClick={() => { settle(); setOpen(true) }} style={{ ...textButton, flex: 1, minHeight: "48px" }}>Set a reading goal for {goal.year}</button>}
         <button type="button" aria-label="Hide the reading goal line" title="Hide" onClick={close} style={{ width: "44px", height: "48px", border: "none", background: "none", color: "var(--bl-6b5c42)", fontSize: "14px", cursor: "pointer" }}>✕</button>
       </div>
       {open && <GoalDialog goal={goal} from="my_books" onClose={() => setOpen(false)} onSaved={() => setJustSaved(true)} />}
@@ -115,24 +147,26 @@ export function GoalLine({ goal, userId, onOpenStats }: { goal: ReadingGoal; use
   )
 }
 
-export function GoalCard({ goal, done }: { goal: ReadingGoal; done: number }) {
+export function GoalCard({ goal, done, userId }: { goal: ReadingGoal; done: number; userId: string }) {
   const [open, setOpen] = useState(false)
+  const [first, settle] = useFirstView(goalHighlightKey(userId, goal.year, "card"), "card", goal.ready)
+  const openQuestion = () => { settle(); setOpen(true) }
   if (!goal.ready) return null
   const dialog = open && <GoalDialog goal={goal} from="stats" onClose={() => setOpen(false)} />
   if (goal.target === null) {
     return (
-      <section style={{ ...nudge, padding: "20px", display: "flex", flexDirection: "column", gap: "12px", alignItems: "flex-start" }}>
+      <section style={{ ...nudge, ...(first ? outline : null), padding: "20px", display: "flex", flexDirection: "column", gap: "12px", alignItems: "flex-start" }}>
         <h2 style={heading}>How many books in {goal.year}?</h2>
-        <button type="button" onClick={() => setOpen(true)} style={primaryButton}>Set a goal</button>
+        <button type="button" onClick={openQuestion} style={primaryButton}>Set a goal</button>
         {dialog}
       </section>
     )
   }
   return (
-    <section style={{ ...card, padding: "16px 20px 20px", display: "flex", flexDirection: "column", gap: "10px" }}>
+    <section style={{ ...card, ...(first ? outline : null), padding: "16px 20px 20px", display: "flex", flexDirection: "column", gap: "10px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
         <h2 style={heading}>{goal.year} reading goal</h2>
-        <button type="button" aria-label="Edit reading goal" onClick={() => setOpen(true)} style={{ ...textButton, fontWeight: 500, minWidth: "44px", textAlign: "right" }}>Edit</button>
+        <button type="button" aria-label="Edit reading goal" onClick={openQuestion} style={{ ...textButton, fontWeight: 500, minWidth: "44px", textAlign: "right" }}>Edit</button>
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: "8px" }}>
         <span style={{ ...serif, fontSize: "34px", fontWeight: 700, lineHeight: 1, color: "var(--bl-2d2416)" }}>{done}</span>

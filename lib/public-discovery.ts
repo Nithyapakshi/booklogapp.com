@@ -9,10 +9,10 @@ export const PUBLIC_DISCOVERY_PATHS = ["/home", "/goodreads-alternative", "/best
 // Update the date in the same PR whenever a page's text or structured data changes.
 export const PUBLIC_LAST_MODIFIED: Record<(typeof PUBLIC_DISCOVERY_PATHS)[number], string> = {
   "/home": "2026-12-29",
-  "/goodreads-alternative": "2026-12-29",
+  "/goodreads-alternative": "2027-01-01",
   "/storygraph-alternative": "2026-12-01",
   "/bookmory-alternative": "2026-12-01",
-  "/best-goodreads-alternatives": "2026-12-31",
+  "/best-goodreads-alternatives": "2027-01-01",
   "/best-book-tracker-app": "2026-12-29",
   "/share-book-recommendations": "2026-12-29",
   "/free-book-tracker": "2026-12-31",
