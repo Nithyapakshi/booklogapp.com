@@ -5,6 +5,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { createClientSupabaseClient } from "@/lib/supabase/client"
 import Link from "next/link"
 import { BookOpen, Sparkles, Heart, ChevronLeft, ChevronRight, MessageSquare, BarChart3, Settings } from "lucide-react"
+import { InstallBanner } from "@/components/install-banner"
 
 interface SidebarProps {
   activeTab: string
@@ -396,6 +397,9 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
           <span>Settings</span>
         </Link>
       </nav>
+
+      {/* The install bar sits above the phone tab bar, where the browser's own install bar appears. */}
+      <InstallBanner />
     </>
   )
 }
