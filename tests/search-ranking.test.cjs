@@ -69,3 +69,24 @@ test('journals, trackers, bundles and bracketed series names stay out (seen on p
   assert.deepEqual(ids('The Midnight Library', [b('ok', 'The Midnight Library', 'Matt Haig'), b('set', 'The Thursday Murder Club / The Midnight Library / Hamnet', 'Richard Osman, Matt Haig'), b('series', 'Liar (Midnight Library)', 'Damien Graves')]), ['ok'])
   assert.deepEqual(ids('The Notebook', [b('n', 'The Notebook', 'Nicholas Sparks')]), ['n'])
 })
+test('same title but for the article, different authors: up to three are shown, five books at most', () => {
+  const caldwell = b('caldwell', 'A Reluctant Spy', 'Miller Caldwell', { publishedYear: 2019 })
+  assert.deepEqual(ids('The Reluctant Spy', [kiriakou, caldwell, wickstrom, goodman]), ['kiriakou', 'caldwell', 'goodman', 'wickstrom'])
+  const same = n => b('s' + n, 'A Home', ['Toni Morrison', 'Marilynne Robinson', 'Harlan Coben', 'Bill Bryson'][n])
+  assert.deepEqual(ids('The Home', [same(0), same(1)]), ['s0', 's1'])
+  assert.deepEqual(ids('The Home', [same(0), same(1), same(2)]), ['s0', 's1', 's2'])
+  const more = [b('x', 'The Home Fire', 'Kamila Shamsie'), b('y', 'The Home Body', 'Rupi Kaur'), b('z', 'The Home Front', 'A B')]
+  assert.deepEqual(ids('The Home', [same(0), same(1), same(2), same(3), ...more]), ['s0', 's1', 's2', 'x', 'y'])
+})
+test('a title exactly as typed still shows one book, so copycats stay out', () => {
+  assert.deepEqual(ids('Atomic Habits', [b('ok', 'Atomic Habits', 'James Clear'), b('copy', 'Atomic Habits', 'R.H Rizvi', { description: 'd', publishedYear: 2026 })]), ['ok'])
+})
+test('one author spelled several ways, editions and summaries never count as different books', () => {
+  const t = 'A Hobbit'
+  assert.deepEqual(ids('The Hobbit', [b('a', t, 'J.R.R. Tolkien'), b('b', t, 'Tolkien'), b('c', t, 'John Ronald Reuel Tolkien, Alan Lee'), b('d', t, 'Unknown Author')]), ['a'])
+  assert.deepEqual(ids('The Habit', [b('ok', 'A Habit', 'James Clear'), b('s', 'A Habit: Summary', 'Quick Reads'), b('n', 'A Habit', 'SparkNotes'), b('c', 'A Habit: Lessons from James Clear', 'Some One')]), ['ok'])
+  assert.deepEqual(ids('The Home', [b('m', 'A Home', 'Toni Morrison'), b('old', 'A Home', 'Harlan Coben', { publishedYear: 1990 }), b('new', 'A Home', 'Harlan Coben', { publishedYear: 2016 })]), ['m', 'new'])
+})
+test('the lead book stays first when its newer edition sits further down the list', () => {
+  assert.deepEqual(ids('The Home', [b('old', 'A Home', 'Toni Morrison', { publishedYear: 2000 }), b('o', 'A Home', 'Harlan Coben'), b('new', 'A Home', 'Toni Morrison', { publishedYear: 2012 })]), ['new', 'o'])
+})
