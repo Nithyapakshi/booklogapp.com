@@ -145,7 +145,7 @@ test('the Discover page shows one row: the catalogue matches, then the AI picks'
   assert.doesNotMatch(page, /From your AI request/, 'the old AI heading and its quoted line are gone')
   assert.doesNotMatch(page, /In the catalogue|By title or author/, 'no second row and no explanatory line')
   assert.match(page, /const searchBooks = mergeSearchRow\(catalogue, recommendations\)/, 'one merged list: catalogue first, picks after')
-  assert.match(page, /\{!isLoading && searchCards\.length > 0 && \(/, 'hidden while searching and when empty')
+  assert.match(page, /\n\s+\{searchCards\.length > 0 && \(/, 'stays up while the next search runs, hidden when empty')
   assert.match(page, /searchCards\.length === 0 && \(/, 'the "no matches" card only when the row is empty too')
   assert.match(page, /badge: findInLibrary\(b\.id, b\.title, b\.author\) \? "In library"/, 'a book already on a shelf says so')
   // The controls on the merged row all still do their job.

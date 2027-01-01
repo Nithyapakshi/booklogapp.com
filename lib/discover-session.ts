@@ -4,6 +4,7 @@ import type { BookSearchResult } from "@/types"
 // picks, and the catalogue row. Stored under booklog.discover:<user id>.
 export interface DiscoverSession {
   prompt: string
+  asked?: string // the words the books were asked with; the field may have been emptied or edited since
   recommendations: BookSearchResult[] | null
   catalogue: BookSearchResult[] | null
   savedAt: number
@@ -20,7 +21,7 @@ export function isCurrentVisit(savedAt: unknown, now: number): boolean {
 // row to whatever is stored. Whatever the reader did is newer than the answer and stays exactly as it is.
 // Returns null when there is nothing worth keeping, so the caller removes the key.
 export function addCatalogueRow(stored: string | null, found: BookSearchResult[], prompt: string): DiscoverSession | null {
-  let saved: { prompt?: unknown; recommendations?: unknown } | null = null
+  let saved: { prompt?: unknown; asked?: unknown; recommendations?: unknown } | null = null
   try {
     saved = stored ? JSON.parse(stored) : null
   } catch {
@@ -33,6 +34,7 @@ export function addCatalogueRow(stored: string | null, found: BookSearchResult[]
   if (!recommendations && !catalogue) return null
   return {
     prompt: typeof saved?.prompt === "string" ? saved.prompt : prompt,
+    asked: typeof saved?.asked === "string" ? saved.asked : prompt,
     recommendations,
     catalogue,
     savedAt: Date.now(),

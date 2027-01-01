@@ -62,3 +62,11 @@ test("discover search: a saved search lasts for one visit", () => {
   assert.doesNotMatch(s, /localStorage\.(get|set)Item\(discoverKey/, "never kept past the browser tab")
   assert.match(s, /localStorage\.removeItem\(discoverKey\)/, "searches saved by the old version are removed")
 })
+
+test("discover search: Show me more still works after the x empties the field", () => {
+  const more = body("const handleShowMore = async", "const handleClearField")
+  assert.match(more, /const words = askedFor\.current \|\| prompt/, "it goes by the words the books were asked with")
+  assert.match(more, /isLoadingMore \|\| isLoading\) return/, "and never runs beside a new search")
+  const saved = m.exports.addCatalogueRow(JSON.stringify({ prompt: "", asked: "spies", recommendations: [{ id: "1" }] }), [], "x")
+  assert.equal(saved.asked, "spies"); assert.equal(saved.prompt, "", "an emptied field stays empty after a reload")
+})
