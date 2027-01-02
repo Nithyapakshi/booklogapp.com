@@ -1,9 +1,9 @@
 "use client"
 
 // Log in with an emailed eight-digit code, as an extra option on /login next to password and Google.
-// For readers who signed up with a code and never set a password. Never creates an account
-// (shouldCreateUser: false), never changes a password. The code step reads the same whether or not the
-// address has an account, so the page does not reveal who uses BookLog.
+// Signs a reader in, or creates the account when the address is new, as the signup page's email-only path
+// does. Never changes a password. The page reads the same whether or not the address has an account, so it
+// does not reveal who uses BookLog. Marketing consent is not asked here, so none is recorded.
 
 import type React from "react"
 import { useEffect, useRef, useState } from "react"
@@ -11,6 +11,7 @@ import { callbackUrl } from "@/lib/auth-return"
 import { createClientSupabaseClient } from "@/lib/supabase/client"
 import { codeErrorText, cooldownSeconds, DEFAULT_COOLDOWN_SECONDS, isRateLimited, parseSignupOtp } from "@/lib/signup-error.mjs"
 import { rememberGuestEmail } from "@/lib/guest-save"
+import { readStoredSource, signupSourceMetadata } from "@/lib/signup-source"
 import { track } from "@/lib/usage"
 
 const input: React.CSSProperties = { width: "100%", padding: "8px 12px", border: "0.5px solid var(--bl-d4c5a9)", borderRadius: "7px", fontSize: "13px", color: "var(--bl-1a1208)", background: "var(--bl-fff)", outline: "none", boxSizing: "border-box" }
@@ -46,14 +47,15 @@ export function LoginCodeOption({ initialEmail, redirectPath, guestNonce, openFo
     setBusy(true); setError(null)
     if (guestNonce) rememberGuestEmail(guestNonce, to)
     try {
-      const { error: sendError } = await createClientSupabaseClient().auth.signInWithOtp({ email: to, options: { shouldCreateUser: false, emailRedirectTo: callbackUrl(redirectPath) } })
+      const { error: sendError } = await createClientSupabaseClient().auth.signInWithOtp({ email: to, options: { shouldCreateUser: true, emailRedirectTo: callbackUrl(redirectPath), data: signupSourceMetadata(readStoredSource()) } })
       if (sendError && isRateLimited(sendError)) {
         const s = cooldownSeconds(sendError) ?? DEFAULT_COOLDOWN_SECONDS
         setWaitUntil(Date.now() + s * 1000); setNow(Date.now())
         setError("Too many requests right now. Wait before trying again.")
         return
       }
-      // Any other answer (sent, or no account for this address) shows the same code step.
+      // Never show the code step unless the email was accepted for sending.
+      if (sendError) { setError("We could not send the code. Check the address and try again."); return }
       setSentTo(to); setCode("")
       setWaitUntil(Date.now() + DEFAULT_COOLDOWN_SECONDS * 1000); setNow(Date.now())
       track("auth.code_requested", { from: "login" })
@@ -91,10 +93,10 @@ export function LoginCodeOption({ initialEmail, redirectPath, guestNonce, openFo
     {!sentTo ? <form onSubmit={e => { e.preventDefault(); void send(email) }}>
       <label htmlFor="code-email" style={label}>Email</label>
       <input id="code-email" ref={codeEmailRef} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="you@email.com" style={{ ...input, marginBottom: "6px" }} />
-      <p style={{ fontSize: "12px", color: "var(--bl-6b5c42)", margin: "0 0 1rem" }}>We will email you an eight-digit code. No password needed.</p>
+      <p style={{ fontSize: "12px", color: "var(--bl-6b5c42)", margin: "0 0 1rem" }}>We will email you an eight-digit code. It signs you in, and creates your account if you are new.</p>
       <button type="submit" disabled={busy || wait > 0} style={button(busy || wait > 0)}>{busy ? "Sending..." : wait > 0 ? `Try again in ${wait}s` : "Send my code"}</button>
     </form> : <form onSubmit={verify}>
-      <p role="status" style={{ fontSize: "13px", color: "var(--bl-1a1208)", lineHeight: 1.5, margin: "0 0 12px" }}>If <strong style={{ wordBreak: "break-all" }}>{sentTo}</strong> has a BookLog account, we sent it an eight-digit code. Check spam too.</p>
+      <p role="status" style={{ fontSize: "13px", color: "var(--bl-1a1208)", lineHeight: 1.5, margin: "0 0 12px" }}>We sent an eight-digit code to <strong style={{ wordBreak: "break-all" }}>{sentTo}</strong>. Check spam too.</p>
       <label htmlFor="login-otp" style={label}>8-digit code</label>
       <input id="login-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={12} value={code} onChange={e => setCode(e.target.value)} style={{ ...input, fontSize: "18px", letterSpacing: "4px", textAlign: "center", marginBottom: "1rem" }} />
       <button type="submit" disabled={busy} style={button(busy)}>{busy ? "Checking..." : "Verify code and log in"}</button>
