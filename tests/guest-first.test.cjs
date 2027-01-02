@@ -114,17 +114,20 @@ test('My Books: guest arrival holds the survey and email card and asks the name 
   assert.equal(namePromptEligible({ app_metadata: { provider: 'email' }, user_metadata: { name_prompt: 'skipped' } }), false)
 })
 
-test('login: an emailed code is an extra option; it never creates an account; password and Google unchanged', () => {
+test('login: an emailed code is an extra option; it signs in, or creates the account for a new address; password and Google unchanged', () => {
   const l = read('app/login/page.tsx')
   assert.match(l, /signInWithPassword\(\{\n\s*email,\n\s*password,/)
   assert.match(l, /<GoogleSignInButton onError=\{setError\} \/>/)
   assert.match(l, /<LoginCodeOption initialEmail=\{email\} redirectPath=\{redirectPath\} guestNonce=\{guestNonce\} openFor=\{openCodeFor\} \/>/)
   const c = read('components/login-code.tsx')
-  assert.match(c, /shouldCreateUser: false/)
-  assert.doesNotMatch(c, /shouldCreateUser: true/)
+  assert.match(c, /shouldCreateUser: true, emailRedirectTo: callbackUrl\(redirectPath\), data: signupSourceMetadata\(readStoredSource\(\)\)/)
+  assert.doesNotMatch(c, /shouldCreateUser: false/)
+  assert.doesNotMatch(c, /signupConsentMetadata|marketing_opt_in/, 'consent was not asked here, so it is not recorded')
+  assert.match(c, /creates your account if you are new/)
+  assert.doesNotMatch(c, /has a BookLog account/)
   assert.doesNotMatch(c, /updateUser/)
   assert.match(c, /verifyOtp\(\{ email: sentTo, token, type: "email" \}\)/)
-  assert.match(c, /Any other answer \(sent, or no account for this address\) shows the same code step/)
+  assert.ok(c.indexOf('if (sendError) { setError(') > 0 && c.indexOf('if (sendError) { setError(') < c.indexOf('setSentTo(to)'), 'a refused send never reaches the code step')
   assert.match(c, /window\.location\.href = redirectPath/)
 })
 
